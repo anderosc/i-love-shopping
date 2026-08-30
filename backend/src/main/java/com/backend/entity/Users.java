@@ -12,10 +12,14 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
+import lombok.Getter;
+import lombok.Setter;
 
 @Entity
 @Table(name = "users")
-public class User {
+@Getter
+@Setter
+public class Users {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -23,8 +27,8 @@ public class User {
     @Column(nullable = false, unique = true)
     private String email;
 
-     @Column(name = "password_hash")
-    private String passwordHash;
+     @Column(name = "password")
+    private String password;
 
     @Column(name = "first_name")
     private String firstName;
@@ -35,6 +39,9 @@ public class User {
     @Column(name = "phone_number")
     private String phoneNumber;
 
+    @Column(name = "enabled")
+    private boolean enabled;
+
 
     @ManyToMany
     @JoinTable(
@@ -43,4 +50,5 @@ public class User {
         inverseJoinColumns = @JoinColumn(name="role_id")
     )
     private Set<UserRole> roles = new HashSet<>();
+
 }
