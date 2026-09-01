@@ -4,10 +4,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.backend.dto.UserRegisterRequestDto;
+import com.backend.dto.UserRegisterResponseDto;
 import com.backend.service.AuthService;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -29,16 +31,17 @@ public class UserController {
         this.authService = authService;
     }
     @GetMapping("/hello")
-    public String sayHello() {
-                System.out.println(">>> USER CONTROLLER HIT <<<");
-        return "Hello, User!";
+    public String sayHello(Authentication authentication) {
+        return "Hello, User! You are logged in as " + authentication.getName();
     }
 
-    @PostMapping("/register")
-    public ResponseEntity<UserRegisterRequestDto> register(@RequestBody UserRegisterRequestDto userRegisterRequestDto) {
-        UserRegisterRequestDto user = authService.register(userRegisterRequestDto);
-        // Implementation for user registration
-        return ResponseEntity.ok(userRegisterRequestDto);
+   @PostMapping("/register")
+    public ResponseEntity<UserRegisterResponseDto> register(
+            @RequestBody UserRegisterRequestDto registerRequestDto) {
+        UserRegisterResponseDto userRegisterResponseDto
+                = authService.register(registerRequestDto);
+
+        return ResponseEntity.ok(userRegisterResponseDto);
     }
 
 

@@ -7,6 +7,6 @@ import lombok.Setter;
 @Setter
 public class UserRegisterResponseDto {
     
-    private String username;
+    private String email;
     private String message;
 }

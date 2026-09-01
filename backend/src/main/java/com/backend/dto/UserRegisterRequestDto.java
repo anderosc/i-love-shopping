@@ -11,5 +11,4 @@ public class UserRegisterRequestDto {
 
     private String password;
 
-    private String message;
 }
