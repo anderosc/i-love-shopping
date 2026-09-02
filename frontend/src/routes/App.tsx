@@ -13,7 +13,14 @@ function App() {
       <TopBar />
       <Routes>
         <Route path="/" element={<HomePage />} />
-        <Route path="/login" element={isAuthenticated ? <Navigate to="/" replace /> : <AuthPage />} />
+        <Route
+          path="/login"
+          element={isAuthenticated ? <Navigate to="/" replace /> : <AuthPage key="login" initialMode="login" />}
+        />
+        <Route
+          path="/signup"
+          element={isAuthenticated ? <Navigate to="/" replace /> : <AuthPage key="signup" initialMode="register" />}
+        />
         <Route path="/home" element={<Navigate to="/" replace />} />
         <Route path="/logged-in" element={<HomePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

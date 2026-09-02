@@ -39,7 +39,7 @@ function AuthForm({
       <section className="login-card">
         <div className="login-header">
           <p className="eyebrow">Test authentication</p>
-          <h1>{mode === 'login' ? 'Sign in' : 'Create account'}</h1>
+          <h1>{mode === 'login' ? 'Login' : 'Create account'}</h1>
         </div>
 
         <div className="toggle-row" role="tablist" aria-label="Authentication method">

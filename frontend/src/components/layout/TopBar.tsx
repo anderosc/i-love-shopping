@@ -51,7 +51,7 @@ function TopBar() {
                 <Link className="login-link" to="/login" onClick={closeMenu}>
                   Log in
                 </Link>
-                <Link className="signup-link" to="/login?mode=register" onClick={closeMenu}>
+                <Link className="signup-link" to="/signup" onClick={closeMenu}>
                   Sign up
                 </Link>
               </>

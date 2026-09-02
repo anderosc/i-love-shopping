@@ -6,12 +6,14 @@ import { useAuth } from '../../context/useAuth'
 import { apiUrl } from '../../config/apiconfig'
 import type { AuthMode } from '../../types/auth'
 
-function AuthPage() {
+type AuthPageProps = {
+  initialMode: AuthMode
+}
+
+function AuthPage({ initialMode }: AuthPageProps) {
   const navigate = useNavigate()
   const { login } = useAuth()
-  const [mode, setMode] = useState<AuthMode>(() =>
-    new URLSearchParams(window.location.search).get('mode') === 'register' ? 'register' : 'login',
-  )
+  const [mode, setMode] = useState<AuthMode>(initialMode)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [captchaChecked, setCaptchaChecked] = useState(false)
@@ -23,6 +25,7 @@ function AuthPage() {
     setMode(nextMode)
     setError('')
     setStatus('')
+    navigate(nextMode === 'login' ? '/login' : '/signup', { replace: true })
   }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -59,6 +62,7 @@ function AuthPage() {
         await response.json()
         setStatus('Registration successful! You can now log in.')
         setMode('login')
+        navigate('/login', { replace: true })
       }
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Unexpected error')
