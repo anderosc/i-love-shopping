@@ -12,6 +12,10 @@ import org.springframework.core.io.ResourceLoader;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
@@ -51,5 +55,14 @@ public class AuthController {
 
         return new LoginResponseDto(token);
     }
+
+        @PostMapping("/logout")
+        public ResponseEntity<Void> logout(
+                        HttpServletRequest request,
+                        HttpServletResponse response,
+                        Authentication authentication) {
+                new SecurityContextLogoutHandler().logout(request, response, authentication);
+                return ResponseEntity.noContent().build();
+        }
     
 }

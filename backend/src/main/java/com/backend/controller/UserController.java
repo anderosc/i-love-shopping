@@ -7,6 +7,7 @@ import com.backend.dto.UserRegisterRequestDto;
 import com.backend.dto.UserRegisterResponseDto;
 import com.backend.entity.User;
 import com.backend.service.AuthService;
+import com.backend.repository.UserRepository;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -32,13 +33,25 @@ public class UserController {
 
 
     private AuthService authService;
+    private UserRepository userRepository;
 
-    public UserController(AuthService authService){
+    public UserController(AuthService authService, UserRepository userRepository){
         this.authService = authService;
+        this.userRepository = userRepository;
     }
     @GetMapping("/hello")
     public String sayHello(Authentication authentication) {
-        return "Hello, User! You are logged in as " + authentication.getName();
+        User user;
+
+        if (authentication.getPrincipal() instanceof OidcUser oidcUser) {
+            user = userRepository
+                    .findByProviderAndProviderSubject("google", oidcUser.getSubject())
+                    .orElseThrow();
+        } else {
+            user = userRepository.findByEmail(authentication.getName()).orElseThrow();
+        }
+
+        return "Hello, " + user.getFirstName();
     }
 
    @PostMapping("/register")

@@ -62,6 +62,7 @@ public class SecurityConfig {
                         auth.requestMatchers(
                                 "/api/users/register",
                                 "/auth/login",
+                                "/auth/logout",
                                 "/oauth2/authorization/**",
                                 "/login/oauth2/code/**",
                                 "/error"
@@ -76,7 +77,7 @@ public class SecurityConfig {
                 .oauth2Login(oauth -> 
                         oauth.userInfoEndpoint(userInfo -> 
                                 userInfo.oidcUserService(customOidcUserService))
-                                .defaultSuccessUrl("http://localhost:5173/logged-in?auth=google", true)
+                                .defaultSuccessUrl("http://localhost:5173/?auth=google", true)
                 )
                 .oauth2ResourceServer(oauth2 ->
                         oauth2.jwt(jwt ->

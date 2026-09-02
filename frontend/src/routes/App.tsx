@@ -1,0 +1,25 @@
+import { Navigate, Route, Routes } from 'react-router-dom'
+import HomePage from '../pages/home/homepage'
+import AuthPage from '../pages/auth/page'
+import { useAuth } from '../context/useAuth'
+import TopBar from '../components/layout/TopBar'
+import '../App.css'
+
+function App() {
+  const { isAuthenticated } = useAuth()
+
+  return (
+    <div className="app-layout">
+      <TopBar />
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/login" element={isAuthenticated ? <Navigate to="/" replace /> : <AuthPage />} />
+        <Route path="/home" element={<Navigate to="/" replace />} />
+        <Route path="/logged-in" element={<HomePage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </div>
+  )
+}
+
+export default App

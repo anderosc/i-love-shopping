@@ -3,6 +3,7 @@ package com.backend.service;
 import com.backend.entity.UserRole;
 import com.backend.entity.User;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +46,8 @@ public class AuthService {
         UserRole role = roleRepository.findByName("ROLE_USER").get();
         user.getRoles().add(role);
 
+        user.setCreatedAt(LocalDateTime.now());
+
         userRepository.save(user);
 
         UserRegisterResponseDto responseDto = new UserRegisterResponseDto();
@@ -76,12 +79,14 @@ public class AuthService {
             user.setProvider(provider);
             user.setProviderSubject(providerSubject);
             user.setEnabled(true);
+            user.setUpdatedAt(LocalDateTime.now());
             return user;
         }
 
         User newUser = new User(firstName, lastName, email, providerSubject);
         newUser.setProvider(provider);
         newUser.setEnabled(true);
+        newUser.setCreatedAt(LocalDateTime.now());
 
         return userRepository.save(newUser);
     }
