@@ -1,13 +1,14 @@
 package com.backend.service;
 
 import com.backend.entity.UserRole;
-import com.backend.entity.Users;
+import com.backend.entity.User;
 
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Service;
 
 import com.backend.dto.UserRegisterRequestDto;
@@ -28,9 +29,11 @@ public class AuthService {
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
     }
+ 
+
 
     public UserRegisterResponseDto register(UserRegisterRequestDto registerRequestDto){
-        Users user = new Users();
+        User user = new User();
         user.setEmail(registerRequestDto.getEmail());
         
 
@@ -50,6 +53,43 @@ public class AuthService {
         responseDto.setMessage("User saved successfully!");
 
         return responseDto;
+    }
+
+    public User registerOrUpdate(String provider, OidcUser oidcUser){
+
+        String providerSubject = oidcUser.getSubject();
+        String firstName = oidcUser.getClaimAsString("given_name");
+        String lastName = oidcUser.getClaimAsString("family_name");
+        String email = oidcUser.getEmail();
+
+        if (email == null || email.isBlank()) {
+            email = oidcUser.getClaimAsString("email");
+        }
+
+        Optional<User> existingUser = userRepository.findByProviderAndProviderSubject(provider, providerSubject);
+        
+        if(existingUser.isPresent()) {
+            User user = existingUser.get();
+            user.setFirstName(firstName);
+            user.setLastName(lastName);
+            user.setEmail(email);
+            user.setProvider(provider);
+            user.setProviderSubject(providerSubject);
+            user.setEnabled(true);
+            return user;
+        }
+
+        User newUser = new User(firstName, lastName, email, providerSubject);
+        newUser.setProvider(provider);
+        newUser.setEnabled(true);
+
+        return userRepository.save(newUser);
+    }
+
+
+    public Optional<User> findByProviderAndSubject(String provider, String subject){
+        return userRepository.findByProviderAndProviderSubject(provider, subject);
+
     }
 
 }

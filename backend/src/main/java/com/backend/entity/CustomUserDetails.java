@@ -12,9 +12,9 @@ import jakarta.annotation.Nullable;
 
 public class CustomUserDetails implements UserDetails {
     
-    private Users user;
+    private User user;
 
-    public CustomUserDetails(Users user) {
+    public CustomUserDetails(User user) {
         this.user = user;
     }
 

@@ -5,12 +5,13 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-import com.backend.entity.Users;
+import com.backend.entity.User;
 
-public interface UserRepository extends JpaRepository<Users, Long> {
+public interface UserRepository extends JpaRepository<User, Long> {
         
         @EntityGraph(attributePaths = "roles")
-        Optional<Users> findByEmail(String email);
+        Optional<User> findByEmail(String email);
         
+        Optional<User> findByProviderAndProviderSubject(String provider, String providerSubject);
     
 }

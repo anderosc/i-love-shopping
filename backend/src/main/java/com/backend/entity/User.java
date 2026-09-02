@@ -19,7 +19,7 @@ import lombok.Setter;
 @Table(name = "users")
 @Getter
 @Setter
-public class Users {
+public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -29,6 +29,12 @@ public class Users {
 
      @Column(name = "password")
     private String password;
+
+    @Column(name = "provider")
+    private String provider;
+
+    @Column(name = "provider_subject")
+    private String providerSubject;
 
     @Column(name = "first_name")
     private String firstName;
@@ -50,5 +56,20 @@ public class Users {
         inverseJoinColumns = @JoinColumn(name="role_id")
     )
     private Set<UserRole> roles = new HashSet<>();
+    
+    
+    // Constructor(s)
+    //empty for general use
+    public User() {
+    }
+
+    // Google login
+    public User(String firstName, String lastName, String email, String providerSubject) {
+        this.firstName = firstName;
+        this.lastName = lastName;
+        this.email = email;
+        this.providerSubject = providerSubject;
+    }
+    
 
 }
