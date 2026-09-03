@@ -2,6 +2,7 @@ package com.backend.service;
 
 import com.backend.entity.UserRole;
 import com.backend.entity.User;
+import com.backend.entity.User2FA;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -48,6 +49,15 @@ public class AuthService {
 
         user.setCreatedAt(LocalDateTime.now());
 
+        User2FA user2FA = new User2FA();
+        user2FA.setUser(user);
+        user2FA.setSecretEncrypted("temporary-secret");
+        user2FA.setEnabled(false);
+        user2FA.setCreatedAt(LocalDateTime.now());
+
+        user.setUser2FA(user2FA);
+        userRepository.save(user);
+
         userRepository.save(user);
 
         UserRegisterResponseDto responseDto = new UserRegisterResponseDto();
@@ -87,6 +97,14 @@ public class AuthService {
         newUser.setProvider(provider);
         newUser.setEnabled(true);
         newUser.setCreatedAt(LocalDateTime.now());
+
+        User2FA user2FA = new User2FA();
+        user2FA.setUser(newUser);
+        user2FA.setSecretEncrypted("temporary-secret");
+        user2FA.setEnabled(false);
+        user2FA.setCreatedAt(LocalDateTime.now());
+
+        newUser.setUser2FA(user2FA);
 
         return userRepository.save(newUser);
     }

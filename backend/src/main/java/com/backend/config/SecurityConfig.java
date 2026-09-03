@@ -67,7 +67,8 @@ public class SecurityConfig {
                                 "/auth/logout",
                                 "/oauth2/authorization/**",
                                 "/login/oauth2/code/**",
-                                "/error"
+                                "/error",
+                                "/forgotpassword/**"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )
