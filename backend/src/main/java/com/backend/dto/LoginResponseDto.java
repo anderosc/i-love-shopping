@@ -9,4 +9,6 @@ import lombok.Setter;
 @AllArgsConstructor
 public class LoginResponseDto {
     private String accessToken;
+    private boolean requiresTwoFactor;
+    private String challengeToken;
 }

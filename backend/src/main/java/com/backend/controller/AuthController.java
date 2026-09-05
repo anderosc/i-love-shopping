@@ -5,6 +5,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.backend.dto.LoginRequestDto;
 import com.backend.dto.LoginResponseDto;
+import com.backend.entity.User;
+import com.backend.repository.UserRepository;
 import com.backend.service.auth.JwtService;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +34,9 @@ public class AuthController {
     @Autowired
     private JwtService jwtService;
 
+    @Autowired
+    private UserRepository userRepository;
+
     private final ResourceLoader resourceLoader;
 
     public AuthController(ResourceLoader resourceLoader) {
@@ -51,9 +56,15 @@ public class AuthController {
         Authentication authentication =
                 authenticationManager.authenticate(authenticationRequest);
 
+        User user = userRepository.findByEmail(authentication.getName()).orElseThrow();
+        if (user.getUser2FA() != null && user.getUser2FA().isEnabled()) {
+            String challengeToken = jwtService.generateTwoFactorChallenge(authentication);
+            return new LoginResponseDto(null, true, challengeToken);
+        }
+
         String token = jwtService.generateToken(authentication);
 
-        return new LoginResponseDto(token);
+        return new LoginResponseDto(token, false, null);
     }
 
         @PostMapping("/logout")

@@ -1,6 +1,248 @@
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import Button from '../../components/button/Button'
+import Input from '../../components/input/Input'
+import {
+  getTwoFactorStatus,
+  getUserProfile,
+  setupTwoFactor,
+  updateUserProfile,
+  verifyTwoFactor,
+  type TwoFactorStatus,
+  type TwoFactorSetup,
+  type UserProfile,
+} from '../../api/userApi'
+import { useAuth } from '../../context/useAuth'
+import QRCode from 'react-qr-code'
+
+type ProfileForm = Omit<UserProfile, 'id'>
+
+const emptyProfile: ProfileForm = {
+  email: '',
+  firstName: '',
+  lastName: '',
+  phoneNumber: '',
+}
+
+function profileToForm(data: ProfileForm): ProfileForm {
+  return {
+    email: data.email ?? '',
+    firstName: data.firstName ?? '',
+    lastName: data.lastName ?? '',
+    phoneNumber: data.phoneNumber ?? '',
+  }
+}
 
 function ProfileSettings() {
-  return <main />
+  const { token } = useAuth()
+  const [profile, setProfile] = useState<ProfileForm>(emptyProfile)
+  const [loading, setLoading] = useState(true)
+  const [twoFactorStatus, setTwoFactorStatus] = useState<TwoFactorStatus | null>(null)
+  const [twoFactorSetup, setTwoFactorSetup] = useState<TwoFactorSetup | null>(null)
+  const [twoFactorLoading, setTwoFactorLoading] = useState(true)
+  const [twoFactorError, setTwoFactorError] = useState('')
+  const [twoFactorCode, setTwoFactorCode] = useState('')
+  const [twoFactorStarting, setTwoFactorStarting] = useState(false)
+  const [twoFactorVerifying, setTwoFactorVerifying] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [status, setStatus] = useState('')
+
+  useEffect(() => {
+    let active = true
+
+    getUserProfile(token)
+      .then((data) => {
+        if (active) {
+          setProfile(profileToForm(data))
+        }
+      })
+      .catch((loadError) => {
+        if (active) {
+          setError(loadError instanceof Error ? loadError.message : 'Could not load the user profile.')
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false)
+        }
+      })
+
+    getTwoFactorStatus(token)
+      .then((data) => {
+        if (active) {
+          setTwoFactorStatus(data)
+        }
+      })
+      .catch((loadError) => {
+        if (active) {
+          setTwoFactorError(loadError instanceof Error ? loadError.message : 'Could not load 2FA status.')
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setTwoFactorLoading(false)
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [token])
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+    setStatus('')
+
+    try {
+      const updatedProfile = await updateUserProfile(token, profile)
+      setProfile(profileToForm(updatedProfile))
+      setStatus('Profile settings saved.')
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Could not save the user profile.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleStartTwoFactor = async () => {
+    setTwoFactorStarting(true)
+    setTwoFactorError('')
+
+    try {
+      setTwoFactorSetup(await setupTwoFactor(token))
+    } catch (setupError) {
+      setTwoFactorError(setupError instanceof Error ? setupError.message : 'Could not start 2FA setup.')
+    } finally {
+      setTwoFactorStarting(false)
+    }
+  }
+
+  const handleVerifyTwoFactor = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setTwoFactorVerifying(true)
+    setTwoFactorError('')
+
+    try {
+      setTwoFactorStatus(await verifyTwoFactor(token, twoFactorCode))
+      setTwoFactorSetup(null)
+      setTwoFactorCode('')
+    } catch (verifyError) {
+      setTwoFactorError(verifyError instanceof Error ? verifyError.message : 'Could not verify the 2FA code.')
+    } finally {
+      setTwoFactorVerifying(false)
+    }
+  }
+
+  return (
+    <main className="profile-settings-page">
+      <section className="profile-settings-card">
+        <p className="eyebrow">Your account</p>
+        <h1>Profile settings</h1>
+        <p className="profile-settings-intro">Update the details used for your shopping account.</p>
+
+        {loading ? (
+          <p>Loading your profile...</p>
+        ) : (
+          <form className="profile-settings-form" onSubmit={handleSubmit}>
+            <Input
+              id="profile-email"
+              label="Email"
+              type="email"
+              value={profile.email}
+              onChange={(event) => setProfile({ ...profile, email: event.target.value })}
+              required
+            />
+            <Input
+              id="profile-first-name"
+              label="First name"
+              value={profile.firstName ?? ''}
+              onChange={(event) => setProfile({ ...profile, firstName: event.target.value })}
+            />
+            <Input
+              id="profile-last-name"
+              label="Last name"
+              value={profile.lastName ?? ''}
+              onChange={(event) => setProfile({ ...profile, lastName: event.target.value })}
+            />
+            <Input
+              id="profile-phone"
+              label="Phone number"
+              type="tel"
+              value={profile.phoneNumber ?? ''}
+              onChange={(event) => setProfile({ ...profile, phoneNumber: event.target.value })}
+            />
+
+            {error && <p className="error-message">{error}</p>}
+            {status && <p className="success-message">{status}</p>}
+            <Button type="submit" disabled={saving}>
+              {saving ? 'Saving...' : 'Save changes'}
+            </Button>
+          </form>
+        )}
+
+        <section className="profile-settings-section" aria-labelledby="two-factor-heading">
+          <div>
+            <p className="section-eyebrow">Security</p>
+            <h2 id="two-factor-heading">Two-factor authentication</h2>
+            <p className="section-description">
+              Add an extra layer of protection to your account.
+            </p>
+          </div>
+
+          {twoFactorLoading ? (
+            <p className="section-state">Loading 2FA status...</p>
+          ) : twoFactorError ? (
+            <p className="error-message">{twoFactorError}</p>
+          ) : (
+            <>
+              <div className={`two-factor-status ${twoFactorStatus?.enabled ? 'enabled' : 'disabled'}`}>
+                <span className="two-factor-status-dot" aria-hidden="true" />
+                <span>{twoFactorStatus?.enabled ? 'Enabled' : 'Disabled'}</span>
+              </div>
+
+              {!twoFactorStatus?.enabled && !twoFactorSetup && (
+                <Button type="button" onClick={() => void handleStartTwoFactor()} disabled={twoFactorStarting}>
+                  {twoFactorStarting ? 'Preparing...' : 'Activate'}
+                </Button>
+              )}
+
+              {!twoFactorStatus?.enabled && twoFactorSetup && (
+                <div className="two-factor-setup">
+                  <p className="setup-instructions">
+                    Scan this QR code with your authenticator app, then enter the six-digit code it provides.
+                  </p>
+                  <div className="two-factor-qr">
+                    <QRCode value={twoFactorSetup.otpauthUri} size={190} />
+                  </div>
+                  <p className="two-factor-secret">
+                    Manual setup key: <strong>{twoFactorSetup.secret}</strong>
+                  </p>
+                  <form className="two-factor-verify-form" onSubmit={handleVerifyTwoFactor}>
+                    <Input
+                      id="two-factor-code"
+                      label="Authenticator code"
+                      inputMode="numeric"
+                      pattern="[0-9]{6}"
+                      maxLength={6}
+                      value={twoFactorCode}
+                      onChange={(event) => setTwoFactorCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                      required
+                    />
+                    <Button type="submit" disabled={twoFactorVerifying || twoFactorCode.length !== 6}>
+                      {twoFactorVerifying ? 'Verifying...' : 'Confirm activation'}
+                    </Button>
+                  </form>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      </section>
+    </main>
+  )
 }
 
 export default ProfileSettings

@@ -4,19 +4,16 @@ import { AuthContext } from './authContextStore'
 import { logout as logoutRequest } from '../api/authApi'
 import { getCurrentUserName } from '../api/userApi'
 
-const TOKEN_KEY = 'shopping_auth_token'
-
 type AuthProviderProps = {
   children: ReactNode
 }
 
 export function AuthProvider({ children }: AuthProviderProps) {
-  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY) ?? '')
+  const [token, setToken] = useState('')
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    const hasToken = Boolean(localStorage.getItem(TOKEN_KEY))
     const isGoogleLogin = new URLSearchParams(window.location.search).get('auth') === 'google'
 
-    return hasToken || isGoogleLogin
+    return isGoogleLogin
   })
   const [userName, setUserName] = useState('')
   const [userError, setUserError] = useState('')
@@ -24,7 +21,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const login = useCallback((newToken?: string) => {
     if (newToken) {
-      localStorage.setItem(TOKEN_KEY, newToken)
       setToken(newToken)
     }
     setIsAuthenticated(true)
@@ -42,7 +38,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
     try {
       await logoutRequest()
     } finally {
-      localStorage.removeItem(TOKEN_KEY)
       setToken('')
       setIsAuthenticated(false)
       setUserName('')

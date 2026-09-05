@@ -58,6 +58,18 @@
   gap: 18px;
 }
 
+.two-factor-login {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.two-factor-login p {
+  margin: 0;
+  color: #475569;
+  line-height: 1.5;
+}
+
 .login-form label {
   display: flex;
   flex-direction: column;
@@ -107,6 +119,152 @@
   color: #166534;
   background: #ecfdf5;
   border: 1px solid #a7f3d0;
+}
+
+.profile-settings-page {
+  min-height: calc(100vh - 82px);
+  padding: 32px 24px;
+  box-sizing: border-box;
+}
+
+.profile-settings-card {
+  width: min(100%, 560px);
+  margin: 0 auto;
+  padding: 32px 28px;
+  background: white;
+  border-radius: 18px;
+  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.12);
+}
+
+.profile-settings-card h1 {
+  margin: 0 0 12px;
+  color: #111827;
+}
+
+.profile-settings-intro {
+  margin: 0 0 28px;
+  color: #64748b;
+  line-height: 1.5;
+}
+
+.profile-settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.profile-settings-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.profile-settings-form input {
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 1rem;
+}
+
+.profile-settings-form .error-message,
+.profile-settings-form .success-message {
+  margin: 0;
+}
+
+.profile-settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 32px;
+  padding-top: 28px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.section-eyebrow {
+  margin: 0 0 8px;
+  color: #0f4c5c;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.profile-settings-section h2 {
+  margin: 0 0 10px;
+  color: #111827;
+  font-size: 1.35rem;
+}
+
+.section-description,
+.section-state {
+  margin: 0;
+  color: #64748b;
+  line-height: 1.5;
+}
+
+.two-factor-status {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 999px;
+  font-weight: 800;
+}
+
+.two-factor-status.enabled {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.two-factor-status.disabled {
+  color: #92400e;
+  background: #fef3c7;
+}
+
+.two-factor-status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.two-factor-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.setup-instructions,
+.two-factor-secret {
+  margin: 0;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.two-factor-qr {
+  align-self: flex-start;
+  padding: 12px;
+  background: white;
+  border-radius: 8px;
+}
+
+.two-factor-secret strong {
+  overflow-wrap: anywhere;
+  color: #111827;
+  font-family: monospace;
+}
+
+.two-factor-verify-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 button {

@@ -2,6 +2,9 @@ import { apiUrl } from '../config/apiconfig'
 
 type ApiResponse = {
   token?: string
+  accessToken?: string
+  requiresTwoFactor?: boolean
+  challengeToken?: string
   message?: string
   error?: string
 }
@@ -37,7 +40,32 @@ async function post(path: string, body?: unknown): Promise<ApiResponse> {
 }
 
 export function login(email: string, password: string) {
-  return post('/auth/login', { email, password })
+  return post('/auth/login', { email, password }).then((data) => ({
+    ...data,
+    token: data.token ?? data.accessToken,
+  }))
+}
+
+export async function verifyTwoFactorLogin(challengeToken: string, code: string) {
+  const response = await fetch(apiUrl('/2fa/login/verify'), {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${challengeToken}`,
+    },
+    body: JSON.stringify({ code }),
+  })
+  const data = await readResponse(response)
+
+  if (!response.ok) {
+    throw new Error(data.error || data.message || 'Could not verify the authenticator code.')
+  }
+
+  return {
+    ...data,
+    token: data.token ?? data.accessToken,
+  }
 }
 
 export function register(email: string, password: string, repeatedPassword: string) {
