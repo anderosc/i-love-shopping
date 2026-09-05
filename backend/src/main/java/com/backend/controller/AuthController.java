@@ -5,7 +5,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.backend.dto.LoginRequestDto;
 import com.backend.dto.LoginResponseDto;
-import com.backend.service.JwtService;
+import com.backend.service.auth.JwtService;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ResourceLoader;

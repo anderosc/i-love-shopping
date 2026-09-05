@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AuthContext } from './authContextStore'
-import { apiUrl } from '../config/apiconfig'
+import { logout as logoutRequest } from '../api/authApi'
+import { getCurrentUserName } from '../api/userApi'
 
 const TOKEN_KEY = 'shopping_auth_token'
 
@@ -39,10 +40,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const logout = useCallback(async () => {
     try {
-      await fetch(apiUrl('/auth/logout'), {
-        method: 'POST',
-        credentials: 'include',
-      })
+      await logoutRequest()
     } finally {
       localStorage.removeItem(TOKEN_KEY)
       setToken('')
@@ -57,16 +55,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     setUserError('')
 
     try {
-      const response = await fetch(apiUrl('/api/users/hello'), {
-        credentials: 'include',
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-      })
-
-      if (!response.ok) {
-        throw new Error('Could not load the user name.')
-      }
-
-      setUserName(await response.text())
+      setUserName(await getCurrentUserName(token))
     } catch (error) {
       setUserError(error instanceof Error ? error.message : 'Could not load the user name.')
     } finally {

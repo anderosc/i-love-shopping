@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import AuthForm from '../../components/auth/AuthForm'
+import { Link } from 'react-router-dom'
+import { googleLoginUrl, login as loginRequest, register } from '../../api/authApi'
+import Button from '../../components/button/Button'
+import CheckboxInput from '../../components/input/CheckboxInput'
+import Input from '../../components/input/Input'
 import { useAuth } from '../../context/useAuth'
-import { apiUrl } from '../../config/apiconfig'
 import type { AuthMode } from '../../types/auth'
 
 type AuthPageProps = {
@@ -16,6 +19,7 @@ function AuthPage({ initialMode }: AuthPageProps) {
   const [mode, setMode] = useState<AuthMode>(initialMode)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [repeatedPassword, setRepeatedPassword] = useState('')
   const [captchaChecked, setCaptchaChecked] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
@@ -40,29 +44,26 @@ function AuthPage({ initialMode }: AuthPageProps) {
     setError('')
     setStatus('')
 
-    try {
-      const endpoint = mode === 'login' ? apiUrl('/auth/login') : apiUrl('/api/users/register')
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ email, password }),
-      })
+    if (mode === 'register' && password !== repeatedPassword) {
+      setError('Passwords do not match.')
+      setLoading(false)
+      return
+    }
 
-      if (!response.ok) {
-        const text = await response.text()
-        throw new Error(text || 'Request failed')
-      }
+    try {
+      const data = mode === 'login'
+        ? await loginRequest(email, password)
+        : await register(email, password, repeatedPassword)
 
       if (mode === 'login') {
-        const data = await response.json()
         login(data.token)
         navigate('/')
       } else {
-        await response.json()
-        setStatus('Registration successful! You can now log in.')
-        setMode('login')
-        navigate('/login', { replace: true })
+        setEmail('')
+        setPassword('')
+        setRepeatedPassword('')
+        setCaptchaChecked(false)
+        setStatus('Registration successful! Please check your email to confirm your account.')
       }
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Unexpected error')
@@ -72,25 +73,95 @@ function AuthPage({ initialMode }: AuthPageProps) {
   }
 
   const openGoogleLogin = () => {
-    window.location.href = apiUrl('/oauth2/authorization/google?prompt=select_account')
+    window.location.href = googleLoginUrl()
   }
 
   return (
-    <AuthForm
-      mode={mode}
-      email={email}
-      password={password}
-      captchaChecked={captchaChecked}
-      error={error}
-      status={status}
-      loading={loading}
-      onModeChange={handleModeChange}
-      onEmailChange={setEmail}
-      onPasswordChange={setPassword}
-      onCaptchaChange={setCaptchaChecked}
-      onSubmit={handleSubmit}
-      onGoogleLogin={openGoogleLogin}
-    />
+    <main className="login-page">
+      <section className="login-card">
+        <div className="login-header">
+          <p className="eyebrow">Test authentication</p>
+          <h1>{mode === 'login' ? 'Login' : 'Create account'}</h1>
+        </div>
+
+        <div className="toggle-row" role="tablist" aria-label="Authentication method">
+          {[
+            { value: 'login' as const, label: 'Login' },
+            { value: 'register' as const, label: 'Register' },
+          ].map((option) => (
+            <Button
+              key={option.value}
+              type="button"
+              className={`tab ${mode === option.value ? 'active' : ''}`}
+              onClick={() => handleModeChange(option.value)}
+            >
+              {option.label}
+            </Button>
+          ))}
+        </div>
+
+        <form onSubmit={handleSubmit} className="login-form">
+          <Input
+            id="email"
+            label="Email"
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder="you@example.com"
+            required
+          />
+          <Input
+            id="password"
+            label="Password"
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="••••••••"
+            required
+          />
+          {mode === 'register' && (
+            <Input
+              id="repeated-password"
+              label="Repeat password"
+              type="password"
+              value={repeatedPassword}
+              onChange={(event) => setRepeatedPassword(event.target.value)}
+              placeholder="••••••••"
+              required
+            />
+          )}
+
+          <Link to="/forgotpassword">Forgot password?</Link>
+          <CheckboxInput
+            className="captcha-row"
+            label="I am not a robot"
+            checked={captchaChecked}
+            onChange={(event) => setCaptchaChecked(event.target.checked)}
+          />
+
+          {error && <p className="error-message">{error}</p>}
+          {status && <p className="success-message">{status}</p>}
+
+          <Button type="submit" disabled={loading}>
+            {loading
+              ? mode === 'login'
+                ? 'Signing in...'
+                : 'Registering...'
+              : mode === 'login'
+                ? 'Login'
+                : 'Register'}
+          </Button>
+        </form>
+
+        <div className="divider">
+          <span>or</span>
+        </div>
+
+        <Button type="button" variant="google" onClick={openGoogleLogin}>
+          {mode === 'login' ? 'Continue with Google' : 'Register with Google'}
+        </Button>
+      </section>
+    </main>
   )
 }
 

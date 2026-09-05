@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { useAuth } from '../../context/useAuth'
-import Button from '../ui/Button'
+import Button from '../button/Button'
 
 function TopBar() {
   const { isAuthenticated, logout } = useAuth()

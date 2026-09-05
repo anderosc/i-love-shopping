@@ -32,8 +32,8 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
-import com.backend.service.CustomOidcUserService;
 import com.backend.service.CustomUserDetailsService;
+import com.backend.service.auth.CustomOidcUserService;
 
 @Configuration
 public class SecurityConfig {

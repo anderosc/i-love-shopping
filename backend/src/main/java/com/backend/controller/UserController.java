@@ -6,22 +6,20 @@ import org.springframework.web.bind.annotation.RestController;
 import com.backend.dto.UserRegisterRequestDto;
 import com.backend.dto.UserRegisterResponseDto;
 import com.backend.entity.User;
-import com.backend.service.AuthService;
+import com.backend.service.auth.AuthService;
+import com.backend.service.auth.UserRegisterException;
 import com.backend.repository.UserRepository;
 
 import java.util.HashMap;
 import java.util.Map;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
@@ -55,12 +53,18 @@ public class UserController {
     }
 
    @PostMapping("/register")
-    public ResponseEntity<UserRegisterResponseDto> register(
+    public ResponseEntity<?> register(
             @RequestBody UserRegisterRequestDto registerRequestDto) {
         UserRegisterResponseDto userRegisterResponseDto
                 = authService.register(registerRequestDto);
 
         return ResponseEntity.ok(userRegisterResponseDto);
+    }
+
+    @ExceptionHandler(UserRegisterException.class)
+    public ResponseEntity<Map<String, String>> handlePasswordMismatch(UserRegisterException exception) {
+        return ResponseEntity.badRequest()
+                .body(Map.of("error", exception.getMessage()));
     }
 
 
