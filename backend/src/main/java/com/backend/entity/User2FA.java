@@ -38,4 +38,8 @@ public class User2FA {
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
+
+    public User2FA(){
+
+    }
 }

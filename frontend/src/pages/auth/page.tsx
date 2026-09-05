@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Link } from 'react-router-dom'
-import { googleLoginUrl, login as loginRequest, register } from '../../api/authApi'
+import { googleLoginUrl, login as loginRequest, register, verifyTwoFactorLogin } from '../../api/authApi'
 import Button from '../../components/button/Button'
 import CheckboxInput from '../../components/input/CheckboxInput'
 import Input from '../../components/input/Input'
@@ -24,18 +24,22 @@ function AuthPage({ initialMode }: AuthPageProps) {
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   const [loading, setLoading] = useState(false)
+  const [twoFactorChallenge, setTwoFactorChallenge] = useState('')
+  const [twoFactorCode, setTwoFactorCode] = useState('')
 
   const handleModeChange = (nextMode: AuthMode) => {
     setMode(nextMode)
     setError('')
     setStatus('')
+    setTwoFactorChallenge('')
+    setTwoFactorCode('')
     navigate(nextMode === 'login' ? '/login' : '/signup', { replace: true })
   }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
-    if (!captchaChecked) {
+    if (!captchaChecked && !twoFactorChallenge) {
       setError('Please confirm the CAPTCHA before continuing.')
       return
     }
@@ -52,10 +56,22 @@ function AuthPage({ initialMode }: AuthPageProps) {
 
     try {
       const data = mode === 'login'
-        ? await loginRequest(email, password)
+        ? twoFactorChallenge
+          ? await verifyTwoFactorLogin(twoFactorChallenge, twoFactorCode)
+          : await loginRequest(email, password)
         : await register(email, password, repeatedPassword)
 
       if (mode === 'login') {
+        if (data.requiresTwoFactor && data.challengeToken) {
+          setTwoFactorChallenge(data.challengeToken)
+          setStatus('Enter the six-digit code from your authenticator app.')
+          return
+        }
+
+        if (!data.token) {
+          throw new Error('Login did not return an access token.')
+        }
+
         login(data.token)
         navigate('/')
       } else {
@@ -101,25 +117,42 @@ function AuthPage({ initialMode }: AuthPageProps) {
         </div>
 
         <form onSubmit={handleSubmit} className="login-form">
-          <Input
-            id="email"
-            label="Email"
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="you@example.com"
-            required
-          />
-          <Input
-            id="password"
-            label="Password"
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            placeholder="••••••••"
-            required
-          />
-          {mode === 'register' && (
+          {twoFactorChallenge ? (
+            <div className="two-factor-login">
+              <p>Two-factor authentication is enabled for this account.</p>
+              <Input
+                id="two-factor-login-code"
+                label="Authenticator code"
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                value={twoFactorCode}
+                onChange={(event) => setTwoFactorCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="123456"
+                required
+              />
+            </div>
+          ) : (
+            <>
+              <Input
+                id="email"
+                label="Email"
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="you@example.com"
+                required
+              />
+              <Input
+                id="password"
+                label="Password"
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="••••••••"
+                required
+              />
+              {mode === 'register' && (
             <Input
               id="repeated-password"
               label="Repeat password"
@@ -129,24 +162,30 @@ function AuthPage({ initialMode }: AuthPageProps) {
               placeholder="••••••••"
               required
             />
-          )}
+              )}
 
-          <Link to="/forgotpassword">Forgot password?</Link>
-          <CheckboxInput
-            className="captcha-row"
-            label="I am not a robot"
-            checked={captchaChecked}
-            onChange={(event) => setCaptchaChecked(event.target.checked)}
-          />
+              <Link to="/forgotpassword">Forgot password?</Link>
+              <CheckboxInput
+                className="captcha-row"
+                label="I am not a robot"
+                checked={captchaChecked}
+                onChange={(event) => setCaptchaChecked(event.target.checked)}
+              />
+            </>
+          )}
 
           {error && <p className="error-message">{error}</p>}
           {status && <p className="success-message">{status}</p>}
 
           <Button type="submit" disabled={loading}>
             {loading
-              ? mode === 'login'
+              ? twoFactorChallenge
+                ? 'Verifying...'
+                : mode === 'login'
                 ? 'Signing in...'
                 : 'Registering...'
+              : twoFactorChallenge
+                ? 'Confirm code'
               : mode === 'login'
                 ? 'Login'
                 : 'Register'}

@@ -26,7 +26,18 @@ public class JwtService {
     @Value("${jwt.expiry}")
     private Long expiry;
 
-     public String generateToken(Authentication authentication) {
+    public String generateToken(Authentication authentication) {
+        return generateToken(authentication, false, expiry);
+    }
+
+    public String generateTwoFactorChallenge(Authentication authentication) {
+        return generateToken(authentication, true, 300L);
+    }
+
+    private String generateToken(
+            Authentication authentication,
+            boolean twoFactorPending,
+            long tokenLifetimeSeconds) {
         Instant now = Instant.now();
 
         List<String> authorities =
@@ -39,7 +50,7 @@ public class JwtService {
                 .issuer(issuer)
                 .issuedAt(now)
                 .expiresAt(
-                        now.plusSeconds(expiry)
+                        now.plusSeconds(tokenLifetimeSeconds)
                 )
                 .subject(
                         authentication.getName()
@@ -48,6 +59,7 @@ public class JwtService {
                         "authorities",
                         authorities
                 )
+                .claim("twoFactorPending", twoFactorPending)
                 .build();
 
         Jwt jwt = jwtEncoder.encode(

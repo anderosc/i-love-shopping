@@ -5,22 +5,23 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.backend.dto.UserRegisterRequestDto;
 import com.backend.dto.UserRegisterResponseDto;
+import com.backend.dto.UserProfileDto;
+import com.backend.dto.UserProfileUpdateDto;
 import com.backend.entity.User;
 import com.backend.service.auth.AuthService;
 import com.backend.service.auth.UserRegisterException;
 import com.backend.repository.UserRepository;
 
-import java.util.HashMap;
 import java.util.Map;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
 
@@ -38,18 +39,31 @@ public class UserController {
         this.userRepository = userRepository;
     }
     @GetMapping("/hello")
-    public String sayHello(Authentication authentication) {
-        User user;
+    public UserProfileDto getProfile(Authentication authentication) {
+        return UserProfileDto.fromUser(findAuthenticatedUser(authentication));
+    }
 
+    @PutMapping("/hello")
+    public UserProfileDto updateProfile(
+            Authentication authentication,
+            @RequestBody UserProfileUpdateDto profileUpdate) {
+        User user = findAuthenticatedUser(authentication);
+        user.setEmail(profileUpdate.getEmail());
+        user.setFirstName(profileUpdate.getFirstName());
+        user.setLastName(profileUpdate.getLastName());
+        user.setPhoneNumber(profileUpdate.getPhoneNumber());
+        return UserProfileDto.fromUser(userRepository.save(user));
+    }
+
+    private User findAuthenticatedUser(Authentication authentication) {
         if (authentication.getPrincipal() instanceof OidcUser oidcUser) {
-            user = userRepository
+            return userRepository
                     .findByProviderAndProviderSubject("google", oidcUser.getSubject())
+                    .or(() -> userRepository.findByEmail(oidcUser.getEmail()))
                     .orElseThrow();
-        } else {
-            user = userRepository.findByEmail(authentication.getName()).orElseThrow();
         }
 
-        return "Hello, " + user.getFirstName();
+        return userRepository.findByEmail(authentication.getName()).orElseThrow();
     }
 
    @PostMapping("/register")
@@ -73,24 +87,4 @@ public class UserController {
         return csrfToken;
     }
 
-    @GetMapping("/profile")
-    public Map<String, Object> profile(@AuthenticationPrincipal OidcUser oidcUser) {
-       User user = authService.findByProviderAndSubject("google", oidcUser.getSubject())
-       .orElseThrow();
-
-       Map<String, Object> response = new HashMap<>();
-
-       response.put("internalUserId", user.getId());
-       response.put("provider", user.getProvider());
-       response.put("subject", user.getProviderSubject());
-       response.put("firstName", user.getFirstName());
-       response.put("email", user.getEmail());
-    
-       return response;
-
-    }
-    
-    
 }
-
-
