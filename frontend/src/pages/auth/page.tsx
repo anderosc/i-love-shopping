@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Link } from 'react-router-dom'
@@ -21,11 +21,21 @@ function AuthPage({ initialMode }: AuthPageProps) {
   const [password, setPassword] = useState('')
   const [repeatedPassword, setRepeatedPassword] = useState('')
   const [captchaChecked, setCaptchaChecked] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(() =>
+    new URLSearchParams(window.location.search).get('oauthError') === 'google'
+      ? 'Google sign-in failed. Please try again or use email and password.'
+      : '',
+  )
   const [status, setStatus] = useState('')
   const [loading, setLoading] = useState(false)
   const [twoFactorChallenge, setTwoFactorChallenge] = useState('')
   const [twoFactorCode, setTwoFactorCode] = useState('')
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('oauthError') === 'google') {
+      window.history.replaceState({}, document.title, '/login')
+    }
+  }, [])
 
   const handleModeChange = (nextMode: AuthMode) => {
     setMode(nextMode)

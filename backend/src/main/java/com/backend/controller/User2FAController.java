@@ -3,6 +3,7 @@ package com.backend.controller;
 import java.time.LocalDateTime;
 
 import com.backend.dto.User2FADto;
+import com.backend.dto.User2FAActivationDto;
 import com.backend.dto.User2FASetupDto;
 import com.backend.dto.User2FAVerifyRequestDto;
 import com.backend.dto.LoginResponseDto;
@@ -62,7 +63,10 @@ public class User2FAController {
         user.getUser2FA().setEnabled(true);
         user.getUser2FA().setEnabledAt(LocalDateTime.now());
         userRepository.save(user);
-        return ResponseEntity.ok(User2FADto.fromUser(user));
+        return ResponseEntity.ok(new User2FAActivationDto(
+                true,
+                user.getUser2FA().getEnabledAt(),
+                twoFactorService.createRecoveryCodes(user)));
     }
 
     @PostMapping("/login/verify")
@@ -76,7 +80,7 @@ public class User2FAController {
         }
 
         User user = findAuthenticatedUser(authentication);
-        if (!twoFactorService.verify(user.getUser2FA(), request.getCode())) {
+        if (!twoFactorService.verifyTotpOrRecoveryCode(user, request.getCode())) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body("Invalid authenticator code.");
         }

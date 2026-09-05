@@ -122,6 +122,7 @@
 }
 
 .profile-settings-page {
+  width: 100%;
   min-height: calc(100vh - 82px);
   padding: 32px 24px;
   box-sizing: border-box;
@@ -129,6 +130,7 @@
 
 .profile-settings-card {
   width: min(100%, 560px);
+  box-sizing: border-box;
   margin: 0 auto;
   padding: 32px 28px;
   background: white;
@@ -162,6 +164,8 @@
 }
 
 .profile-settings-form input {
+  width: 100%;
+  box-sizing: border-box;
   border: 1px solid #d1d5db;
   border-radius: 10px;
   padding: 12px 14px;
@@ -265,6 +269,54 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.recovery-codes {
+  padding: 16px;
+  border: 1px solid #fbbf24;
+  border-radius: 12px;
+  background: #fffbeb;
+}
+
+.recovery-codes h3 {
+  margin: 0 0 8px;
+  color: #92400e;
+  font-size: 1rem;
+}
+
+.recovery-codes p {
+  margin: 0 0 14px;
+  color: #78350f;
+  line-height: 1.5;
+}
+
+.recovery-code-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.recovery-code-list code {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: white;
+  color: #111827;
+  font-family: monospace;
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .profile-settings-page {
+    padding: 20px 12px;
+  }
+
+  .profile-settings-card {
+    padding: 24px 18px;
+  }
+
+  .recovery-code-list {
+    grid-template-columns: 1fr;
+  }
 }
 
 button {

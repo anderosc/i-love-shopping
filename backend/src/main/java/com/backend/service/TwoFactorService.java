@@ -6,18 +6,23 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 import org.springframework.stereotype.Service;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.backend.dto.User2FASetupDto;
 import com.backend.entity.User;
 import com.backend.entity.User2FA;
+import com.backend.entity.User2FARecoveryCode;
 import com.backend.repository.User2FARepository;
+import com.backend.repository.User2FARecoveryCodeRepository;
 
 @Service
 public class TwoFactorService {
@@ -28,9 +33,16 @@ public class TwoFactorService {
 
     private final SecureRandom secureRandom = new SecureRandom();
     private final User2FARepository user2FARepository;
+    private final User2FARecoveryCodeRepository recoveryCodeRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public TwoFactorService(User2FARepository user2FARepository) {
+    public TwoFactorService(
+            User2FARepository user2FARepository,
+            User2FARecoveryCodeRepository recoveryCodeRepository,
+            PasswordEncoder passwordEncoder) {
         this.user2FARepository = user2FARepository;
+        this.recoveryCodeRepository = recoveryCodeRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     public User2FASetupDto createSetup(User user) {
@@ -67,6 +79,46 @@ public class TwoFactorService {
         long currentWindow = Instant.now().getEpochSecond() / TIME_STEP_SECONDS;
         for (long offset = -1; offset <= 1; offset++) {
             if (generateCode(user2FA.getSecretEncrypted(), currentWindow + offset).equals(code)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public List<String> createRecoveryCodes(User user) {
+        recoveryCodeRepository.deleteByUserId(user.getId());
+        List<String> recoveryCodes = new ArrayList<>();
+        List<User2FARecoveryCode> entities = new ArrayList<>();
+
+        for (int index = 0; index < 8; index++) {
+            String code = UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
+            User2FARecoveryCode entity = new User2FARecoveryCode();
+            entity.setUserId(user.getId());
+            entity.setCodeHash(passwordEncoder.encode(code));
+            entity.setCreatedAt(LocalDateTime.now());
+            entities.add(entity);
+            recoveryCodes.add(code);
+        }
+
+        recoveryCodeRepository.saveAll(entities);
+        return recoveryCodes;
+    }
+
+    public boolean verifyTotpOrRecoveryCode(User user, String code) {
+        if (verify(user.getUser2FA(), code)) {
+            return true;
+        }
+
+        if (code == null || code.isBlank()) {
+            return false;
+        }
+
+        for (User2FARecoveryCode recoveryCode : recoveryCodeRepository
+                .findByUserIdAndUsedAtIsNull(user.getId())) {
+            if (passwordEncoder.matches(code.trim().toUpperCase(), recoveryCode.getCodeHash())) {
+                recoveryCode.setUsedAt(LocalDateTime.now());
+                recoveryCodeRepository.save(recoveryCode);
                 return true;
             }
         }

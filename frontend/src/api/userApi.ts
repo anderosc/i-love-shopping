@@ -18,6 +18,10 @@ export type TwoFactorSetup = {
   otpauthUri: string
 }
 
+export type TwoFactorActivation = TwoFactorStatus & {
+  recoveryCodes: string[]
+}
+
 async function requestProfile(token: string, options?: RequestInit): Promise<UserProfile> {
   const response = await fetch(apiUrl('/api/users/hello'), {
     credentials: 'include',
@@ -59,7 +63,7 @@ export async function getTwoFactorStatus(token: string): Promise<TwoFactorStatus
     throw new Error(message || `Could not load 2FA status (${response.status}).`)
   }
 
-  return response.json() as Promise<TwoFactorStatus>
+  return response.json() as Promise<TwoFactorActivation>
 }
 
 export async function setupTwoFactor(token: string): Promise<TwoFactorSetup> {
@@ -77,7 +81,7 @@ export async function setupTwoFactor(token: string): Promise<TwoFactorSetup> {
   return response.json() as Promise<TwoFactorSetup>
 }
 
-export async function verifyTwoFactor(token: string, code: string): Promise<TwoFactorStatus> {
+export async function verifyTwoFactor(token: string, code: string): Promise<TwoFactorActivation> {
   const response = await fetch(apiUrl('/2fa/verify'), {
     method: 'POST',
     credentials: 'include',
@@ -93,7 +97,7 @@ export async function verifyTwoFactor(token: string, code: string): Promise<TwoF
     throw new Error(message || `Could not verify 2FA code (${response.status}).`)
   }
 
-  return response.json() as Promise<TwoFactorStatus>
+  return response.json() as Promise<TwoFactorActivation>
 }
 
 export async function updateUserProfile(token: string, profile: Omit<UserProfile, 'id'>) {

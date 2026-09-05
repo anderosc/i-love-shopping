@@ -39,6 +39,7 @@ function ProfileSettings() {
   const [loading, setLoading] = useState(true)
   const [twoFactorStatus, setTwoFactorStatus] = useState<TwoFactorStatus | null>(null)
   const [twoFactorSetup, setTwoFactorSetup] = useState<TwoFactorSetup | null>(null)
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([])
   const [twoFactorLoading, setTwoFactorLoading] = useState(true)
   const [twoFactorError, setTwoFactorError] = useState('')
   const [twoFactorCode, setTwoFactorCode] = useState('')
@@ -126,7 +127,9 @@ function ProfileSettings() {
     setTwoFactorError('')
 
     try {
-      setTwoFactorStatus(await verifyTwoFactor(token, twoFactorCode))
+      const activation = await verifyTwoFactor(token, twoFactorCode)
+      setTwoFactorStatus(activation)
+      setRecoveryCodes(activation.recoveryCodes)
       setTwoFactorSetup(null)
       setTwoFactorCode('')
     } catch (verifyError) {
@@ -194,10 +197,10 @@ function ProfileSettings() {
 
           {twoFactorLoading ? (
             <p className="section-state">Loading 2FA status...</p>
-          ) : twoFactorError ? (
-            <p className="error-message">{twoFactorError}</p>
           ) : (
             <>
+              {twoFactorError && <p className="error-message">{twoFactorError}</p>}
+
               <div className={`two-factor-status ${twoFactorStatus?.enabled ? 'enabled' : 'disabled'}`}>
                 <span className="two-factor-status-dot" aria-hidden="true" />
                 <span>{twoFactorStatus?.enabled ? 'Enabled' : 'Disabled'}</span>
@@ -235,6 +238,21 @@ function ProfileSettings() {
                       {twoFactorVerifying ? 'Verifying...' : 'Confirm activation'}
                     </Button>
                   </form>
+                </div>
+              )}
+
+              {twoFactorStatus?.enabled && recoveryCodes.length > 0 && (
+                <div className="recovery-codes" role="status">
+                  <h3>Save your recovery codes</h3>
+                  <p>
+                    Each code can be used once if you lose access to your authenticator app.
+                    They will not be shown again.
+                  </p>
+                  <div className="recovery-code-list">
+                    {recoveryCodes.map((code) => (
+                      <code key={code}>{code}</code>
+                    ))}
+                  </div>
                 </div>
               )}
             </>

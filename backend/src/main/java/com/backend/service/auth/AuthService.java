@@ -88,19 +88,22 @@ public class AuthService {
         String providerSubject = oidcUser.getSubject();
         String firstName = oidcUser.getClaimAsString("given_name");
         String lastName = oidcUser.getClaimAsString("family_name");
-        String email = oidcUser.getEmail();
+        String resolvedEmail = oidcUser.getEmail();
 
-        if (email == null || email.isBlank()) {
-            email = oidcUser.getClaimAsString("email");
+        if (resolvedEmail == null || resolvedEmail.isBlank()) {
+            resolvedEmail = oidcUser.getClaimAsString("email");
         }
 
         Optional<User> existingUser = userRepository.findByProviderAndProviderSubject(provider, providerSubject);
+        if (existingUser.isEmpty()) {
+            existingUser = userRepository.findByEmail(resolvedEmail);
+        }
         
         if(existingUser.isPresent()) {
             User user = existingUser.get();
             user.setFirstName(firstName);
             user.setLastName(lastName);
-            user.setEmail(email);
+            user.setEmail(resolvedEmail);
             user.setProvider(provider);
             user.setProviderSubject(providerSubject);
             user.setEnabled(true);
@@ -108,7 +111,7 @@ public class AuthService {
             return user;
         }
 
-        User newUser = new User(firstName, lastName, email, providerSubject);
+        User newUser = new User(firstName, lastName, resolvedEmail, providerSubject);
         newUser.setProvider(provider);
         newUser.setEnabled(true);
         newUser.setCreatedAt(LocalDateTime.now());
