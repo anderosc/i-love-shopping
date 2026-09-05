@@ -1,10 +1,11 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
-import HomePage from '../pages/home/homepage'
-import AuthPage from '../pages/auth/page'
-import { useAuth } from '../context/useAuth'
-import TopBar from '../components/layout/TopBar'
-import '../App.css'
-import ForgotPassword from "../pages/forgotPassword/ForgotPassword.tsx";
+import HomePage from './pages/home/homepage.tsx'
+import AuthPage from './pages/auth/page.tsx'
+import { useAuth } from './context/useAuth.ts'
+import TopBar from './components/layout/TopBar.tsx'
+import './App.css'
+import ForgotPassword from "./pages/forgotPassword/ForgotPassword.tsx";
+import ProfileSettings from "./pages/user/ProfileSettings.tsx";
 
 function App() {
   const { isAuthenticated } = useAuth()
@@ -26,6 +27,7 @@ function App() {
             <Route path="/logged-in" element={<HomePage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
             <Route path="/forgotpassword" element={isAuthenticated ? <Navigate to="/" replace /> : <ForgotPassword />} />
+            <Route path="/profilesettings" element={isAuthenticated ? <ProfileSettings /> : <Navigate to="/login" replace />} />
 
 
 

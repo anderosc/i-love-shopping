@@ -1,0 +1,69 @@
+.profile-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+
+.profile-menu-container {
+  position: relative;
+}
+
+.profile-button:hover {
+  background: #f1f5f9;
+}
+
+.profile-button img {
+  display: block;
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.profile-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 20;
+  min-width: 180px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.12);
+}
+
+.profile-menu a,
+.profile-menu button {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 6px;
+  color: #475569;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+}
+
+.profile-menu a:hover,
+.profile-menu button:hover {
+  background: #f1f5f9;
+  color: #0f4c5c;
+}
+
+.profile-menu .secondary-button {
+  background: transparent;
+}
+
+@media (max-width: 700px) {
+  .profile-menu {
+    left: 0;
+    right: auto;
+  }
+}

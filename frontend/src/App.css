@@ -3,7 +3,6 @@
   align-items: center;
   justify-content: center;
   min-height: calc(100vh - 82px);
-  background: linear-gradient(135deg, #f3f4f6, #e9d5ff);
   padding: 24px;
 }
 
@@ -207,7 +206,6 @@ button:disabled {
   min-height: calc(100vh - 82px);
   padding: 32px clamp(24px, 6vw, 88px);
   box-sizing: border-box;
-  background: linear-gradient(135deg, #f8fafc, #e0f2fe);
   color: #111827;
 }
 
@@ -303,6 +301,7 @@ button:disabled {
 
   .app-layout {
     min-height: 100vh;
+    background: linear-gradient(135deg, #f8fafc, #e0f2fe);
   }
 
   .top-bar {
@@ -351,9 +350,7 @@ button:disabled {
     gap: 28px;
   }
 
-  .main-nav a,
-  .login-link,
-  .signup-link {
+  .main-nav a {
     color: #475569;
     font-size: 0.95rem;
     font-weight: 700;
@@ -361,8 +358,7 @@ button:disabled {
   }
 
   .main-nav a:hover,
-  .main-nav a.active,
-  .login-link:hover {
+  .main-nav a.active {
     color: #0f4c5c;
   }
 
@@ -370,7 +366,6 @@ button:disabled {
     gap: 18px;
   }
 
-  .signup-link,
   .secondary-button {
     background: #0f4c5c;
     border-radius: 10px;
@@ -425,14 +420,11 @@ button:disabled {
       gap: 12px;
     }
 
-    .main-nav a,
-    .login-link,
-    .signup-link {
+    .main-nav a {
       padding: 8px 0;
       text-align: left;
     }
 
-    .signup-link,
     .secondary-button {
       text-align: center;
     }

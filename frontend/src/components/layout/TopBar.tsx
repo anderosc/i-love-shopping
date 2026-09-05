@@ -1,13 +1,20 @@
 import { useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
+import downIcon from '../../assets/down.png'
 import { useAuth } from '../../context/useAuth'
 import Button from '../button/Button'
+import LinkButton from '../button/LinkButton'
+import './TopBar.css'
 
 function TopBar() {
   const { isAuthenticated, logout } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false)
 
-  const closeMenu = () => setMenuOpen(false)
+  const closeMenu = () => {
+    setMenuOpen(false)
+    setProfileMenuOpen(false)
+  }
 
   return (
     <header className="top-bar">
@@ -43,17 +50,43 @@ function TopBar() {
 
           <div className="account-actions">
             {isAuthenticated ? (
-              <Button variant="secondary" onClick={logout}>
-                Log out
-              </Button>
+              <div className="profile-menu-container">
+                <button
+                  type="button"
+                  className="profile-button"
+                  aria-label="Open profile menu"
+                  aria-expanded={profileMenuOpen}
+                  aria-haspopup="menu"
+                  onClick={() => setProfileMenuOpen((isOpen) => !isOpen)}
+                >
+                  <img src={downIcon} alt="" />
+                </button>
+
+                {profileMenuOpen && (
+                  <div className="profile-menu" role="menu">
+                    <Link to="/profilesettings" onClick={closeMenu} role="menuitem">
+                      Profile settings
+                    </Link>
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        closeMenu()
+                        void logout()
+                      }}
+                    >
+                      Log out
+                    </Button>
+                  </div>
+                )}
+              </div>
             ) : (
               <>
-                <Link className="login-link" to="/login" onClick={closeMenu}>
+                <LinkButton to="/login" variant="secondary" onClick={closeMenu}>
                   Log in
-                </Link>
-                <Link className="signup-link" to="/signup" onClick={closeMenu}>
+                </LinkButton>
+                <LinkButton to="/signup" onClick={closeMenu}>
                   Sign up
-                </Link>
+                </LinkButton>
               </>
             )}
           </div>
