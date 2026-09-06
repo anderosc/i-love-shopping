@@ -8,6 +8,7 @@ import CheckboxInput from '../../components/input/CheckboxInput'
 import Input from '../../components/input/Input'
 import { useAuth } from '../../context/useAuth'
 import type { AuthMode } from '../../types/auth'
+import { validatePassword } from '../../utils/validation'
 
 type AuthPageProps = {
   initialMode: AuthMode
@@ -58,10 +59,13 @@ function AuthPage({ initialMode }: AuthPageProps) {
     setError('')
     setStatus('')
 
-    if (mode === 'register' && password !== repeatedPassword) {
-      setError('Passwords do not match.')
-      setLoading(false)
-      return
+    if (mode === 'register') {
+      const passwordError = validatePassword(password, repeatedPassword)
+      if (passwordError) {
+        setError(passwordError)
+        setLoading(false)
+        return
+      }
     }
 
     try {
@@ -160,6 +164,7 @@ function AuthPage({ initialMode }: AuthPageProps) {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="••••••••"
+                minLength={8}
                 required
               />
               {mode === 'register' && (
@@ -170,6 +175,7 @@ function AuthPage({ initialMode }: AuthPageProps) {
               value={repeatedPassword}
               onChange={(event) => setRepeatedPassword(event.target.value)}
               placeholder="••••••••"
+              minLength={8}
               required
             />
               )}
