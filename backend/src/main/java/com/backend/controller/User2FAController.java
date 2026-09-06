@@ -22,6 +22,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import jakarta.servlet.http.HttpServletResponse;
+import com.backend.service.auth.RefreshTokenService;
+import com.backend.service.auth.RefreshTokenCookieService;
 
 @RestController
 @RequestMapping("/2fa")
@@ -29,14 +32,20 @@ public class User2FAController {
     private final UserRepository userRepository;
     private final TwoFactorService twoFactorService;
     private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
+    private final RefreshTokenCookieService refreshTokenCookieService;
 
     public User2FAController(
             UserRepository userRepository,
             TwoFactorService twoFactorService,
-            JwtService jwtService) {
+            JwtService jwtService,
+            RefreshTokenService refreshTokenService,
+            RefreshTokenCookieService refreshTokenCookieService) {
         this.userRepository = userRepository;
         this.twoFactorService = twoFactorService;
         this.jwtService = jwtService;
+        this.refreshTokenService = refreshTokenService;
+        this.refreshTokenCookieService = refreshTokenCookieService;
     }
 
     @GetMapping("/status")
@@ -72,7 +81,8 @@ public class User2FAController {
     @PostMapping("/login/verify")
     public ResponseEntity<?> verifyLoginCode(
             Authentication authentication,
-            @RequestBody User2FAVerifyRequestDto request) {
+            @RequestBody User2FAVerifyRequestDto request,
+            HttpServletResponse response) {
         if (!(authentication.getPrincipal() instanceof Jwt jwt)
                 || !Boolean.TRUE.equals(jwt.getClaim("twoFactorPending"))) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
@@ -85,10 +95,8 @@ public class User2FAController {
                     .body("Invalid authenticator code.");
         }
 
-        return ResponseEntity.ok(new LoginResponseDto(
-                jwtService.generateToken(authentication),
-                false,
-                null));
+        refreshTokenCookieService.add(response, refreshTokenService.issue(authentication).rawToken());
+        return ResponseEntity.ok(new LoginResponseDto(jwtService.generateToken(authentication), false, null));
     }
 
     private User findAuthenticatedUser(Authentication authentication) {

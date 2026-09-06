@@ -9,6 +9,8 @@ type ApiResponse = {
   error?: string
 }
 
+let refreshRequest: Promise<ApiResponse> | null = null
+
 async function readResponse(response: Response): Promise<ApiResponse> {
   const text = await response.text()
 
@@ -41,6 +43,19 @@ async function post(path: string, body?: unknown): Promise<ApiResponse> {
 
 export function login(email: string, password: string) {
   return post('/auth/login', { email, password }).then((data) => ({
+    ...data,
+    token: data.token ?? data.accessToken,
+  }))
+}
+
+export function refreshAccessToken() {
+  if (!refreshRequest) {
+    refreshRequest = post('/auth/refresh').finally(() => {
+      refreshRequest = null
+    })
+  }
+
+  return refreshRequest.then((data) => ({
     ...data,
     token: data.token ?? data.accessToken,
   }))

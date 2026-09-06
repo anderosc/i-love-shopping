@@ -12,6 +12,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Service;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import com.backend.dto.UserRegisterRequestDto;
 import com.backend.dto.UserRegisterResponseDto;
@@ -48,6 +49,10 @@ public class AuthService {
             throw new UserRegisterException("Password must contain at least one uppercase letter, one lowercase letter and one number.");
         }
 
+        if (userRepository.findByEmail(registerRequestDto.getEmail()).isPresent()) {
+            throw new UserRegisterException(
+                    "An account with this email already exists. Please use a different email or log in.");
+        }
 
 
         User user = new User();
@@ -71,9 +76,12 @@ public class AuthService {
         user2FA.setCreatedAt(LocalDateTime.now());
 
         user.setUser2FA(user2FA);
-        userRepository.save(user);
-
-        userRepository.save(user);
+        try {
+            userRepository.save(user);
+        } catch (DataIntegrityViolationException exception) {
+            throw new UserRegisterException(
+                    "An account with this email already exists. Please use a different email or log in.");
+        }
 
         UserRegisterResponseDto responseDto = new UserRegisterResponseDto();
 

@@ -20,7 +20,13 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.http.HttpStatus;
 
+import com.backend.service.auth.RefreshTokenService;
+import com.backend.service.auth.RefreshTokenService.InvalidRefreshTokenException;
+import com.backend.service.auth.RefreshTokenCookieService;
 
 @RestController
 @RequestMapping("/auth")
@@ -35,6 +41,12 @@ public class AuthController {
     private JwtService jwtService;
 
     @Autowired
+    private RefreshTokenService refreshTokenService;
+
+    @Autowired
+    private RefreshTokenCookieService refreshTokenCookieService;
+
+    @Autowired
     private UserRepository userRepository;
 
     private final ResourceLoader resourceLoader;
@@ -45,7 +57,8 @@ public class AuthController {
     
     @PostMapping("/login")
     public LoginResponseDto login(
-            @RequestBody LoginRequestDto loginRequestDto) {
+            @RequestBody LoginRequestDto loginRequestDto,
+            HttpServletResponse response) {
 
         Authentication authenticationRequest =
                 UsernamePasswordAuthenticationToken.unauthenticated(
@@ -63,17 +76,41 @@ public class AuthController {
         }
 
         String token = jwtService.generateToken(authentication);
+        refreshTokenCookieService.add(response, refreshTokenService.issue(authentication).rawToken());
 
         return new LoginResponseDto(token, false, null);
     }
 
-        @PostMapping("/logout")
-        public ResponseEntity<Void> logout(
-                        HttpServletRequest request,
-                        HttpServletResponse response,
-                        Authentication authentication) {
-                new SecurityContextLogoutHandler().logout(request, response, authentication);
-                return ResponseEntity.noContent().build();
+    @PostMapping("/refresh")
+    public LoginResponseDto refresh(
+            @CookieValue(name = "refresh_token", required = false) String rawRefreshToken,
+            HttpServletResponse response) {
+        RefreshTokenService.RotatedRefreshToken rotated = refreshTokenService.rotate(rawRefreshToken);
+        refreshTokenCookieService.add(response, rotated.refreshToken().rawToken());
+        return new LoginResponseDto(
+                jwtService.generateToken(rotated.authentication()),
+                false,
+                null);
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            Authentication authentication,
+            @CookieValue(name = "refresh_token", required = false) String rawRefreshToken) {
+        refreshTokenService.revoke(rawRefreshToken);
+        if (authentication != null) {
+            jwtService.revokeAccessToken(authentication);
         }
-    
+        new SecurityContextLogoutHandler().logout(request, response, authentication);
+        refreshTokenCookieService.clear(response);
+        return ResponseEntity.noContent().build();
+    }
+
+    @ExceptionHandler(InvalidRefreshTokenException.class)
+    public ResponseEntity<String> handleInvalidRefreshToken(InvalidRefreshTokenException exception) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(exception.getMessage());
+    }
+
 }
