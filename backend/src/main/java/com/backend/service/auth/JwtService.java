@@ -3,6 +3,7 @@ package com.backend.service.auth;
 import java.time.Instant;
 
 import java.util.List;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -13,12 +14,17 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 
+import com.backend.entity.RevokedAccessToken;
+import com.backend.repository.RevokedAccessTokenRepository;
+
 @Service
 public class JwtService {
 
     @Autowired
     private JwtEncoder jwtEncoder;
 
+    @Autowired
+    private RevokedAccessTokenRepository revokedAccessTokenRepository;
 
     @Value("${jwt.issuer}")
     private String issuer;
@@ -32,6 +38,13 @@ public class JwtService {
 
     public String generateTwoFactorChallenge(Authentication authentication) {
         return generateToken(authentication, true, 300L);
+    }
+
+    public void revokeAccessToken(Authentication authentication) {
+        if (!(authentication.getPrincipal() instanceof Jwt jwt) || jwt.getId() == null) {
+            return;
+        }
+        revokedAccessTokenRepository.save(new RevokedAccessToken(jwt.getId(), jwt.getExpiresAt()));
     }
 
     private String generateToken(
@@ -49,6 +62,7 @@ public class JwtService {
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(issuer)
                 .issuedAt(now)
+                .id(UUID.randomUUID().toString())
                 .expiresAt(
                         now.plusSeconds(tokenLifetimeSeconds)
                 )

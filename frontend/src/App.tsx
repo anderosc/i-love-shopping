@@ -8,7 +8,11 @@ import ForgotPassword from "./pages/forgotPassword/ForgotPassword.tsx";
 import ProfileSettings from "./pages/user/ProfileSettings.tsx";
 
 function App() {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, authReady } = useAuth()
+
+  if (!authReady) {
+    return null
+  }
 
   return (
     <div className="app-layout">

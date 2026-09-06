@@ -11,4 +11,5 @@ public class LoginResponseDto {
     private String accessToken;
     private boolean requiresTwoFactor;
     private String challengeToken;
+
 }

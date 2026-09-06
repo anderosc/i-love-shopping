@@ -30,11 +30,14 @@ import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
 import com.backend.service.CustomUserDetailsService;
 import com.backend.service.auth.CustomOidcUserService;
+import com.backend.repository.RevokedAccessTokenRepository;
 
 @Configuration
 public class SecurityConfig {
@@ -65,6 +68,7 @@ public class SecurityConfig {
                         auth.requestMatchers(
                                 "/api/users/register",
                                 "/auth/login",
+                                "/auth/refresh",
                                 "/auth/logout",
                                 "/oauth2/authorization/**",
                                 "/login/oauth2/code/**",
@@ -161,7 +165,8 @@ public class SecurityConfig {
     @Bean
     public JwtDecoder jwtDecoder(
             SecretKey secretKey,
-            @Value("${jwt.issuer}") String issuer) {
+            @Value("${jwt.issuer}") String issuer,
+            RevokedAccessTokenRepository revokedAccessTokenRepository) {
 
         NimbusJwtDecoder decoder =
                 NimbusJwtDecoder
@@ -169,11 +174,20 @@ public class SecurityConfig {
                         .macAlgorithm(MacAlgorithm.HS256)
                         .build();
 
-        decoder.setJwtValidator(
-                JwtValidators.createDefaultWithIssuer(
-                        issuer
-                )
-        );
+        OAuth2TokenValidator<org.springframework.security.oauth2.jwt.Jwt> issuerValidator =
+                JwtValidators.createDefaultWithIssuer(issuer);
+        OAuth2TokenValidator<org.springframework.security.oauth2.jwt.Jwt> revocationValidator = jwt -> {
+            String tokenId = jwt.getClaimAsString("jti");
+            if (tokenId != null && revokedAccessTokenRepository.existsByTokenIdAndExpiresAtAfter(
+                    tokenId, java.time.Instant.now())) {
+                return OAuth2TokenValidatorResult.failure(
+                        new org.springframework.security.oauth2.core.OAuth2Error(
+                                "revoked_token", "Access token has been revoked.", null));
+            }
+            return OAuth2TokenValidatorResult.success();
+        };
+        decoder.setJwtValidator(new org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator<>(
+                issuerValidator, revocationValidator));
 
         return decoder;
     }
