@@ -8,6 +8,7 @@ import {
     requestPasswordReset,
     verifyPasswordResetCode,
 } from '../../api/forgotPasswordApi'
+import { validatePassword } from '../../utils/validation'
 
 type ForgotPasswordStep = 'email' | 'code' | 'password' | 'complete'
 
@@ -71,8 +72,9 @@ function ForgotPassword() {
         event.preventDefault()
         clearFeedback()
 
-        if (password !== repeatPassword) {
-            setError('Please enter the same password twice.')
+        const passwordError = validatePassword(password, repeatPassword)
+        if (passwordError) {
+            setError(passwordError)
             return
         }
 
@@ -146,6 +148,7 @@ function ForgotPassword() {
                             type="password"
                             value={password}
                             onChange={(event) => setPassword(event.target.value)}
+                            minLength={8}
                             required
                         />
                         <Input
@@ -154,6 +157,7 @@ function ForgotPassword() {
                             type="password"
                             value={repeatPassword}
                             onChange={(event) => setRepeatPassword(event.target.value)}
+                            minLength={8}
                             required
                         />
                         {feedback}

@@ -144,6 +144,7 @@ function ProfileSettings() {
       <section className="profile-settings-card">
         <p className="eyebrow">Your account</p>
         <h1>Profile settings</h1>
+      <br/>
         <p className="profile-settings-intro">Update the details used for your shopping account.</p>
 
         {loading ? (

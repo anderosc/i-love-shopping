@@ -41,8 +41,8 @@ public class AuthService {
         if (!Objects.equals(registerRequestDto.getPassword(), registerRequestDto.getRepeatedPassword())) {
             throw new UserRegisterException("Passwords do not match.");
         }
-        if(registerRequestDto.getPassword().length() != 8){
-            throw new UserRegisterException("Password must be 8 characthers long!");
+        if(registerRequestDto.getPassword().length() < 8){
+            throw new UserRegisterException("Password must be at least 8 characthers long!");
         }
         if(!registerRequestDto.getPassword().matches("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).+$")){
             throw new UserRegisterException("Password must contain at least one uppercase letter, one lowercase letter and one number.");
