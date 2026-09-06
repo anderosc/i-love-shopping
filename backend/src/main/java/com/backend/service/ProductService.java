@@ -29,6 +29,20 @@ public class ProductService {
         return productRepository.findAll().stream().map(ProductResponse::from).toList();
     }
 
+    @Transactional(readOnly = true)
+    public ProductResponse findById(UUID id) {
+        return productRepository.findById(id)
+                .map(ProductResponse::from)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found."));
+    }
+
+    @Transactional(readOnly = true)
+    public ProductResponse findBySlug(String slug) {
+        return productRepository.findBySlug(slug)
+                .map(ProductResponse::from)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found."));
+    }
+
     @Transactional
     public ProductResponse create(ProductRequest request) {
         Product product = new Product();
@@ -42,7 +56,6 @@ public class ProductService {
         product.setPrice(request.price());
         product.setStockQuantity(request.stockQuantity() == null ? 0 : request.stockQuantity());
         product.setWeightKg(request.weightKg());
-        product.setWeightLb(request.weightLb());
         product.setLengthCm(request.lengthCm());
         product.setWidthCm(request.widthCm());
         product.setHeightCm(request.heightCm());

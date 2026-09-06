@@ -30,6 +30,16 @@ public class ProductController {
         return productService.findAll();
     }
 
+    @GetMapping("/{id}")
+    public ProductResponse findById(@PathVariable UUID id) {
+        return productService.findById(id);
+    }
+
+    @GetMapping("/slug/{slug}")
+    public ProductResponse findBySlug(@PathVariable String slug) {
+        return productService.findBySlug(slug);
+    }
+
     @PostMapping
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ProductResponse create(@RequestBody ProductRequest request) {

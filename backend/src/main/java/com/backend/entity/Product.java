@@ -70,9 +70,6 @@ public class Product {
     @Column(name = "weight_kg", precision = 10, scale = 3)
     private BigDecimal weightKg;
 
-    @Column(name = "weight_lb", precision = 10, scale = 3)
-    private BigDecimal weightLb;
-
     @Column(name = "length_cm", precision = 10, scale = 2)
     private BigDecimal lengthCm;
 

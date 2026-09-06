@@ -6,6 +6,8 @@ import TopBar from './components/layout/TopBar.tsx'
 import './App.css'
 import ForgotPassword from "./pages/forgotPassword/ForgotPassword.tsx";
 import ProfileSettings from "./pages/user/ProfileSettings.tsx";
+import ShopPage from "./pages/shop/ShopPage.tsx";
+import ProductPage from "./pages/product/ProductPage.tsx";
 
 function App() {
   const { isAuthenticated, authReady } = useAuth()
@@ -19,6 +21,9 @@ function App() {
         <TopBar />
         <Routes>
             <Route path="/" element={<HomePage />} />
+            <Route path="/shop" element={<ShopPage />} />
+            <Route path="/products/:id" element={<ProductPage />} />
+            <Route path="/shop/product/:id" element={<ProductPage />} />
             <Route
               path="/login"
               element={isAuthenticated ? <Navigate to="/" replace /> : <AuthPage key="login" initialMode="login" />}
@@ -29,12 +34,9 @@ function App() {
             />
             <Route path="/home" element={<Navigate to="/" replace />} />
             <Route path="/logged-in" element={<HomePage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
             <Route path="/forgotpassword" element={isAuthenticated ? <Navigate to="/" replace /> : <ForgotPassword />} />
             <Route path="/profilesettings" element={isAuthenticated ? <ProfileSettings /> : <Navigate to="/login" replace />} />
-
-
-
+            <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </div>
   )

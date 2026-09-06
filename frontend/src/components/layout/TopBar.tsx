@@ -40,9 +40,9 @@ function TopBar() {
             <NavLink to="/" end onClick={closeMenu}>
               Home
             </NavLink>
-            <a href="#shop" onClick={closeMenu}>
+            <NavLink to="/shop" onClick={closeMenu}>
               Shop
-            </a>
+            </NavLink>
             <a href="#about" onClick={closeMenu}>
               About
             </a>

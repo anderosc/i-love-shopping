@@ -13,7 +13,6 @@ public record ProductRequest(
         BigDecimal price,
         Integer stockQuantity,
         BigDecimal weightKg,
-        BigDecimal weightLb,
         BigDecimal lengthCm,
         BigDecimal widthCm,
         BigDecimal heightCm,
