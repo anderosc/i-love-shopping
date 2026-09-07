@@ -81,7 +81,8 @@ public class SecurityConfig {
                                 org.springframework.http.HttpMethod.GET,
                                 "/api/categories/**",
                                 "/api/products/**",
-                                "/api/product-images/**"
+                                "/api/product-images/**",
+                                "/api/attributes/**"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )
