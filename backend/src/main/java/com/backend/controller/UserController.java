@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import jakarta.validation.Valid;
 
 
 
@@ -68,7 +69,7 @@ public class UserController {
 
    @PostMapping("/register")
     public ResponseEntity<?> register(
-            @RequestBody UserRegisterRequestDto registerRequestDto) {
+            @Valid @RequestBody UserRegisterRequestDto registerRequestDto) {
         UserRegisterResponseDto userRegisterResponseDto
                 = authService.register(registerRequestDto);
 

@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.http.HttpStatus;
 
+import jakarta.validation.Valid;
 import com.backend.service.auth.RefreshTokenService;
 import com.backend.service.auth.RefreshTokenService.InvalidRefreshTokenException;
 import com.backend.service.auth.RefreshTokenCookieService;
@@ -57,7 +58,7 @@ public class AuthController {
     
     @PostMapping("/login")
     public LoginResponseDto login(
-            @RequestBody LoginRequestDto loginRequestDto,
+            @Valid @RequestBody LoginRequestDto loginRequestDto,
             HttpServletResponse response) {
 
         Authentication authenticationRequest =

@@ -23,7 +23,7 @@ export default function ShopPage() {
       setLoading(true)
       setError(null)
 
-      let sortParam = ''
+      let sortParam = 'relevance'
       let sortDir = 'asc'
       if (sortBy === 'price-low') {
         sortParam = 'price'

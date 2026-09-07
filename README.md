@@ -205,9 +205,54 @@ erDiagram
 
 ---
 
+### JWT structure
+
+A JSON Web Token (JWT) is a compact, signed credential consisting of three Base64URL-encoded sections separated by periods:
+
+```
+header.payload.signature
+```
+
+- **Header:** Identifies how the token is protected, for example `{"alg":"HS256","typ":"JWT"}`. This application signs JWTs with HMAC SHA-256 (HS256).
+- **Payload:** Contains claims used by the application, including the issuer (`iss`), subject/email (`sub`), issued-at time (`iat`), expiry (`exp`), token identifier (`jti`), authorities, and the `twoFactorPending` flag for the temporary 2FA challenge.
+- **Signature:** Is generated from the encoded header and payload using the server-only JWT secret. Spring Security verifies it before accepting a token, so an altered token fails validation.
+
+The payload is encoded, not encrypted; sensitive data must never be placed in it. Access tokens remain only in the React authentication context, while refresh tokens are random opaque values stored as hashes in the database and sent only in HTTP-only cookies.
+
+---
+
 ## Installation & Setup
 
 ### Prerequisites
+- **Docker Desktop** (or Docker Engine with the Compose plugin)
+
+### Docker setup
+
+Docker Compose runs PostgreSQL, the Spring Boot backend, and the production React frontend. Java, Maven, Node.js, npm, and PostgreSQL are installed inside the containers.
+
+1. Create the Compose environment file:
+   ```bash
+   cp .env.example .env
+   ```
+   On PowerShell:
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+2. Set `DB_PASSWORD` and a Base64-encoded 32-byte `JWT_SECRET` in `.env`. Generate the secret with:
+   ```bash
+   openssl rand -base64 32
+   ```
+3. Build and start the complete application:
+   ```bash
+   docker compose up --build -d
+   ```
+
+The frontend is available at `http://localhost:5173` and the backend at `http://localhost:8080`. Stop the stack with `docker compose down`; add `-v` only when you intentionally want to remove the database and uploaded-image volumes.
+
+---
+
+### Local development without Docker
+
 - **Java 21** or later
 - **Maven 3.9+** (or bundled `./mvnw`)
 - **Node.js 20+** & **npm**
@@ -317,5 +362,3 @@ cd frontend
 npm run lint
 npm run build
 ```
-
-

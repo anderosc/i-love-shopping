@@ -20,6 +20,7 @@ import com.backend.repository.CategoryRepository;
 import com.backend.repository.ProductRepository;
 
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Expression;
 
 @Service
 public class ProductService {
@@ -46,6 +47,8 @@ public class ProductService {
             Boolean inStock,
             String sortBy,
             String sortDirection) {
+        String normalizedQuery = query == null || query.isBlank() ? null : query.trim().toLowerCase();
+        boolean relevanceSort = "relevance".equalsIgnoreCase(sortBy) && normalizedQuery != null;
 
         Specification<Product> spec = (root, cq, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -54,11 +57,22 @@ public class ProductService {
             predicates.add(cb.isTrue(root.get("active")));
 
             // Keyword search across name and description
-            if (query != null && !query.isBlank()) {
-                String searchPattern = "%" + query.trim().toLowerCase() + "%";
+            if (normalizedQuery != null) {
+                String searchPattern = "%" + normalizedQuery + "%";
                 Predicate nameLike = cb.like(cb.lower(root.get("name")), searchPattern);
                 Predicate descLike = cb.like(cb.lower(root.get("description")), searchPattern);
                 predicates.add(cb.or(nameLike, descLike));
+
+                if (relevanceSort) {
+                    Expression<Integer> nameScore = cb.<Integer>selectCase()
+                            .when(cb.equal(cb.lower(root.get("name")), normalizedQuery), 3)
+                            .when(nameLike, 2)
+                            .otherwise(0);
+                    Expression<Integer> descriptionScore = cb.<Integer>selectCase()
+                            .when(descLike, 1)
+                            .otherwise(0);
+                    cq.orderBy(cb.desc(cb.sum(nameScore, descriptionScore)), cb.asc(root.get("name")));
+                }
             }
 
             // Category filter (including sub-categories)
@@ -163,4 +177,3 @@ public class ProductService {
         productRepository.deleteById(id);
     }
 }
-

@@ -74,7 +74,8 @@ public class AuthService {
         user.setPassword(encodedPassword);
         user.setEnabled(true);
 
-        UserRole role = roleRepository.findByName("ROLE_USER").get();
+        UserRole role = roleRepository.findByName("ROLE_USER")
+                .orElseThrow(() -> new IllegalStateException("Required ROLE_USER is not configured."));
         user.getRoles().add(role);
 
         user.setCreatedAt(LocalDateTime.now());

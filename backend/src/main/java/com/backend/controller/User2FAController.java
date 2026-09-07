@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import com.backend.service.auth.RefreshTokenService;
 import com.backend.service.auth.RefreshTokenCookieService;
 
@@ -61,7 +62,7 @@ public class User2FAController {
     @PostMapping("/verify")
     public ResponseEntity<?> verify(
             Authentication authentication,
-            @RequestBody User2FAVerifyRequestDto request) {
+            @Valid @RequestBody User2FAVerifyRequestDto request) {
         User user = findAuthenticatedUser(authentication);
 
         if (!twoFactorService.verify(user.getUser2FA(), request.getCode())) {
@@ -81,7 +82,7 @@ public class User2FAController {
     @PostMapping("/login/verify")
     public ResponseEntity<?> verifyLoginCode(
             Authentication authentication,
-            @RequestBody User2FAVerifyRequestDto request,
+            @Valid @RequestBody User2FAVerifyRequestDto request,
             HttpServletResponse response) {
         if (!(authentication.getPrincipal() instanceof Jwt jwt)
                 || !Boolean.TRUE.equals(jwt.getClaim("twoFactorPending"))) {
