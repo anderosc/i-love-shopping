@@ -67,7 +67,7 @@ erDiagram
     USERS ||--o{ USER_ROLES : has
     ROLES ||--o{ USER_ROLES : assigned_to
     USERS ||--o| USER_2FA : configures
-    USER_2FA ||--o{ USER_2FA_RECOVERY_CODES : has
+    USERS ||--o{ USER_2FA_RECOVERY_CODES : owns
     USERS ||--o{ REFRESH_TOKENS : owns
     USERS ||--o{ PASSWORD_RESET_TOKENS : requests
 
@@ -75,7 +75,6 @@ erDiagram
     CATEGORIES ||--o{ PRODUCTS : categorizes
     PRODUCTS ||--o{ PRODUCT_IMAGES : contains
     ATTRIBUTES ||--o{ ATTRIBUTE_OPTIONS : provides
-    CATEGORIES ||--o{ ATTRIBUTES : defines
 
     USERS {
         bigint id PK
@@ -97,7 +96,6 @@ erDiagram
     }
 
     USER_2FA {
-        bigint id PK
         bigint user_id FK
         varchar secret_encrypted
         boolean enabled
@@ -106,17 +104,20 @@ erDiagram
 
     USER_2FA_RECOVERY_CODES {
         bigint id PK
-        bigint user_2fa_id FK
+        bigint user_id FK
         varchar code_hash
-        boolean used
+        timestamp created_at
+        timestamp used_at
     }
 
     REFRESH_TOKENS {
         bigint id PK
         bigint user_id FK
         varchar token_hash UK
+        uuid family_id
         timestamp expires_at
-        boolean revoked
+        timestamp revoked_at
+        varchar replaced_by_hash
     }
 
     REVOKED_ACCESS_TOKENS {
@@ -128,8 +129,10 @@ erDiagram
     PASSWORD_RESET_TOKENS {
         bigint id PK
         bigint user_id FK
-        varchar token UK
+        integer otp
         timestamp expires_at
+        timestamp used_at
+        timestamp created_at
     }
 
     CATEGORIES {
@@ -149,6 +152,8 @@ erDiagram
         varchar sku UK
         text description
         decimal price
+        decimal rating
+        varchar brand
         integer stock_quantity
         decimal weight_kg
         decimal length_cm
@@ -165,7 +170,7 @@ erDiagram
     PRODUCT_IMAGES {
         bigint id PK
         bigint product_id FK
-        varchar url
+        text image_url
         varchar alt_text
         integer sort_order
         boolean is_primary
@@ -173,20 +178,22 @@ erDiagram
     }
 
     ATTRIBUTES {
-        bigint id PK
-        bigint category_id FK
+        uuid id PK
         varchar name
-        varchar code UK
+        varchar slug UK
         varchar type
+        varchar unit
         boolean is_required
         boolean is_filterable
+        timestamp created_at
+        timestamp updated_at
     }
 
     ATTRIBUTE_OPTIONS {
-        bigint id PK
-        bigint attribute_id FK
+        uuid id PK
+        uuid attribute_id FK
         varchar value
-        varchar display_name
+        varchar slug
         integer sort_order
     }
 ```
@@ -328,8 +335,9 @@ The application will be accessible at `http://localhost:5173`.
 - `POST /auth/logout` – Revoke current access token & clear refresh cookie
 - `POST /2fa/setup` – Generate 2FA secret and TOTP QR code
 - `POST /2fa/verify` – Verify TOTP code and enable 2FA
-- `POST /forgotpassword/verifyMail/{email}` – Send password reset OTP
-- `POST /forgotpassword/changePassword/{email}` – Reset password with verified OTP
+- `POST /forgotpassword/verify` – Send password reset OTP
+- `POST /forgotpassword/veryfyotp/{otp}/{email}` – Verify a password reset OTP
+- `POST /forgotpassword/changepassword/{email}` – Reset the password after OTP verification
 
 ### Product Catalog (`/api/products`, `/api/categories`, `/api/product-images`)
 - `GET /api/categories` – List all hierarchical product categories

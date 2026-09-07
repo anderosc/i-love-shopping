@@ -87,14 +87,14 @@ public class TwoFactorService {
     }
 
     public List<String> createRecoveryCodes(User user) {
-        recoveryCodeRepository.deleteByUserId(user.getId());
+        recoveryCodeRepository.deleteByUser_Id(user.getId());
         List<String> recoveryCodes = new ArrayList<>();
         List<User2FARecoveryCode> entities = new ArrayList<>();
 
         for (int index = 0; index < 8; index++) {
             String code = UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
             User2FARecoveryCode entity = new User2FARecoveryCode();
-            entity.setUserId(user.getId());
+            entity.setUser(user);
             entity.setCodeHash(passwordEncoder.encode(code));
             entity.setCreatedAt(LocalDateTime.now());
             entities.add(entity);
@@ -115,7 +115,7 @@ public class TwoFactorService {
         }
 
         for (User2FARecoveryCode recoveryCode : recoveryCodeRepository
-                .findByUserIdAndUsedAtIsNull(user.getId())) {
+                .findByUser_IdAndUsedAtIsNull(user.getId())) {
             if (passwordEncoder.matches(code.trim().toUpperCase(), recoveryCode.getCodeHash())) {
                 recoveryCode.setUsedAt(LocalDateTime.now());
                 recoveryCodeRepository.save(recoveryCode);
