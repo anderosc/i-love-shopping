@@ -83,9 +83,10 @@ export async function verifyTwoFactorLogin(challengeToken: string, code: string)
   }
 }
 
-export function register(email: string, password: string, repeatedPassword: string) {
-  return post('/api/users/register', { email, password, repeatedPassword })
+export function register(email: string, password: string, repeatedPassword: string, captchaToken?: string) {
+  return post('/api/users/register', { email, password, repeatedPassword, captchaToken })
 }
+
 
 export function logout() {
   return post('/auth/logout')

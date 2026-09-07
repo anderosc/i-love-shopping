@@ -4,10 +4,10 @@ import { useNavigate } from 'react-router-dom'
 import { Link } from 'react-router-dom'
 import { googleLoginUrl, login as loginRequest, register, verifyTwoFactorLogin } from '../../api/authApi'
 import Button from '../../components/button/Button'
-import CheckboxInput from '../../components/input/CheckboxInput'
 import Input from '../../components/input/Input'
 import { useAuth } from '../../context/useAuth'
 import type { AuthMode } from '../../types/auth'
+import { executeRecaptcha } from '../../utils/recaptcha'
 import { validatePassword } from '../../utils/validation'
 
 type AuthPageProps = {
@@ -21,7 +21,6 @@ function AuthPage({ initialMode }: AuthPageProps) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [repeatedPassword, setRepeatedPassword] = useState('')
-  const [captchaChecked, setCaptchaChecked] = useState(false)
   const [error, setError] = useState(() =>
     new URLSearchParams(window.location.search).get('oauthError') === 'google'
       ? 'Google sign-in failed. Please try again or use email and password.'
@@ -50,11 +49,6 @@ function AuthPage({ initialMode }: AuthPageProps) {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
-    if (!captchaChecked && !twoFactorChallenge) {
-      setError('Please confirm the CAPTCHA before continuing.')
-      return
-    }
-
     setLoading(true)
     setError('')
     setStatus('')
@@ -69,11 +63,16 @@ function AuthPage({ initialMode }: AuthPageProps) {
     }
 
     try {
+      let captchaToken: string | null = null
+      if (mode === 'register') {
+        captchaToken = await executeRecaptcha('register')
+      }
+
       const data = mode === 'login'
         ? twoFactorChallenge
           ? await verifyTwoFactorLogin(twoFactorChallenge, twoFactorCode)
           : await loginRequest(email, password)
-        : await register(email, password, repeatedPassword)
+        : await register(email, password, repeatedPassword, captchaToken || undefined)
 
       if (mode === 'login') {
         if (data.requiresTwoFactor && data.challengeToken) {
@@ -92,7 +91,6 @@ function AuthPage({ initialMode }: AuthPageProps) {
         setEmail('')
         setPassword('')
         setRepeatedPassword('')
-        setCaptchaChecked(false)
         setStatus('Registration successful! Please check your email to confirm your account.')
       }
     } catch (submitError) {
@@ -168,25 +166,19 @@ function AuthPage({ initialMode }: AuthPageProps) {
                 required
               />
               {mode === 'register' && (
-            <Input
-              id="repeated-password"
-              label="Repeat password"
-              type="password"
-              value={repeatedPassword}
-              onChange={(event) => setRepeatedPassword(event.target.value)}
-              placeholder="••••••••"
-              minLength={8}
-              required
-            />
+                <Input
+                  id="repeated-password"
+                  label="Repeat password"
+                  type="password"
+                  value={repeatedPassword}
+                  onChange={(event) => setRepeatedPassword(event.target.value)}
+                  placeholder="••••••••"
+                  minLength={8}
+                  required
+                />
               )}
 
-              <Link to="/forgotpassword">Forgot password?</Link>
-              <CheckboxInput
-                className="captcha-row"
-                label="I am not a robot"
-                checked={captchaChecked}
-                onChange={(event) => setCaptchaChecked(event.target.checked)}
-              />
+              {mode === 'login' && <Link to="/forgotpassword">Forgot password?</Link>}
             </>
           )}
 
@@ -221,3 +213,4 @@ function AuthPage({ initialMode }: AuthPageProps) {
 }
 
 export default AuthPage
+

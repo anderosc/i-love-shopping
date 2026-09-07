@@ -26,16 +26,26 @@ public class AuthService {
     private UserRepository userRepository;
     private PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
     private RoleRepository roleRepository;
+    private CaptchaService captchaService;
 
-    public AuthService(UserRepository userRepository, RoleRepository roleRepository, PasswordEncoder passwordEncoder ) {
+    public AuthService(
+            UserRepository userRepository,
+            RoleRepository roleRepository,
+            PasswordEncoder passwordEncoder,
+            CaptchaService captchaService) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
+        this.captchaService = captchaService;
     }
  
 
 
     public UserRegisterResponseDto register(UserRegisterRequestDto registerRequestDto){
+        if (!captchaService.verifyCaptcha(registerRequestDto.getCaptchaToken())) {
+            throw new UserRegisterException("CAPTCHA verification failed. Please try again.");
+        }
+
         if(!registerRequestDto.getEmail().matches("^[\\w-\\.]+@([\\w-]+\\.)+[\\w-]{2,4}$")){
             throw new UserRegisterException("Invalid email format. Please use a valid email address, e.g. name@example.com.");
         }

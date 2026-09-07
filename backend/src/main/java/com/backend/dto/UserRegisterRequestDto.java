@@ -13,4 +13,7 @@ public class UserRegisterRequestDto {
 
     private String repeatedPassword;
 
+    private String captchaToken;
+
+
 }
