@@ -213,15 +213,39 @@ export default function ProductPage() {
                 {product.weightKg !== null && product.weightKg !== undefined && (
                   <div className="spec-item">
                     <span className="spec-label">Weight</span>
-                    <span className="spec-value">{product.weightKg} kg</span>
+                    <span className="spec-value">
+                      {product.weightKg} kg / {(product.weightKg * 2.20462).toFixed(2)} lbs
+                    </span>
                   </div>
                 )}
                 {(product.lengthCm || product.widthCm || product.heightCm) && (
                   <div className="spec-item">
-                    <span className="spec-label">Dimensions (L × W × H)</span>
+                    <span className="spec-label">Dimensions (Metric)</span>
                     <span className="spec-value">
                       {product.lengthCm ?? '-'} × {product.widthCm ?? '-'} × {product.heightCm ?? '-'} cm
                     </span>
+                  </div>
+                )}
+                {(product.lengthIn || product.widthIn || product.heightIn || product.lengthCm) && (
+                  <div className="spec-item">
+                    <span className="spec-label">Dimensions (Imperial)</span>
+                    <span className="spec-value">
+                      {product.lengthIn ?? (product.lengthCm ? (product.lengthCm / 2.54).toFixed(1) : '-')} ×{' '}
+                      {product.widthIn ?? (product.widthCm ? (product.widthCm / 2.54).toFixed(1) : '-')} ×{' '}
+                      {product.heightIn ?? (product.heightCm ? (product.heightCm / 2.54).toFixed(1) : '-')} in
+                    </span>
+                  </div>
+                )}
+                {product.brand && (
+                  <div className="spec-item">
+                    <span className="spec-label">Brand</span>
+                    <span className="spec-value">{product.brand}</span>
+                  </div>
+                )}
+                {product.rating !== null && product.rating !== undefined && (
+                  <div className="spec-item">
+                    <span className="spec-label">Customer Rating</span>
+                    <span className="spec-value">⭐ {Number(product.rating).toFixed(1)} / 5.0</span>
                   </div>
                 )}
                 <div className="spec-item">

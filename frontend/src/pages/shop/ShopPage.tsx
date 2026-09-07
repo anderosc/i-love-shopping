@@ -10,6 +10,11 @@ export default function ShopPage() {
   const [images, setImages] = useState<Record<string, string>>({})
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
+  const [selectedBrand, setSelectedBrand] = useState<string>('')
+  const [minPrice, setMinPrice] = useState<string>('')
+  const [maxPrice, setMaxPrice] = useState<string>('')
+  const [inStockOnly, setInStockOnly] = useState<boolean>(false)
+  const [sortBy, setSortBy] = useState<string>('relevance')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -17,9 +22,35 @@ export default function ShopPage() {
     try {
       setLoading(true)
       setError(null)
+
+      let sortParam = ''
+      let sortDir = 'asc'
+      if (sortBy === 'price-low') {
+        sortParam = 'price'
+        sortDir = 'asc'
+      } else if (sortBy === 'price-high') {
+        sortParam = 'price'
+        sortDir = 'desc'
+      } else if (sortBy === 'rating') {
+        sortParam = 'rating'
+        sortDir = 'desc'
+      } else if (sortBy === 'newest') {
+        sortParam = 'newest'
+        sortDir = 'desc'
+      }
+
       const [categoriesData, productsData, imagesData] = await Promise.all([
         getCategories(),
-        getProducts(),
+        getProducts({
+          query: searchQuery || undefined,
+          categoryId: selectedCategoryId || undefined,
+          brand: selectedBrand || undefined,
+          minPrice: minPrice ? Number(minPrice) : undefined,
+          maxPrice: maxPrice ? Number(maxPrice) : undefined,
+          inStock: inStockOnly || undefined,
+          sortBy: sortParam || undefined,
+          sortDirection: sortDir,
+        }),
         getProductImages().catch(() => [] as ProductImage[]),
       ])
 
@@ -41,8 +72,11 @@ export default function ShopPage() {
   }
 
   useEffect(() => {
-    void loadData()
-  }, [])
+    const timer = setTimeout(() => {
+      void loadData()
+    }, 200)
+    return () => clearTimeout(timer)
+  }, [selectedCategoryId, searchQuery, selectedBrand, minPrice, maxPrice, inStockOnly, sortBy])
 
   const parentCategories = useMemo(() => {
     return categories.filter((c) => !c.parentId)
@@ -60,42 +94,6 @@ export default function ShopPage() {
     return map
   }, [categories])
 
-  const categoryCounts = useMemo(() => {
-    const directCounts: Record<number, number> = {}
-    for (const product of products) {
-      directCounts[product.categoryId] = (directCounts[product.categoryId] || 0) + 1
-    }
-
-    const totalCounts: Record<number, number> = { ...directCounts }
-    for (const parent of parentCategories) {
-      const subs = subCategoriesByParent.get(parent.id) || []
-      let total = directCounts[parent.id] || 0
-      for (const sub of subs) {
-        total += directCounts[sub.id] || 0
-      }
-      totalCounts[parent.id] = total
-    }
-    return totalCounts
-  }, [products, parentCategories, subCategoriesByParent])
-
-  const selectedCategoryIds = useMemo(() => {
-    if (selectedCategoryId === null) return null
-    const subCategories = subCategoriesByParent.get(selectedCategoryId) || []
-    const ids = new Set<number>([selectedCategoryId, ...subCategories.map((s) => s.id)])
-    return ids
-  }, [selectedCategoryId, subCategoriesByParent])
-
-  const filteredProducts = useMemo(() => {
-    return products.filter((product) => {
-      const matchesCategory = selectedCategoryIds ? selectedCategoryIds.has(product.categoryId) : true
-      const matchesSearch = searchQuery
-        ? product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          product.description?.toLowerCase().includes(searchQuery.toLowerCase())
-        : true
-      return matchesCategory && matchesSearch
-    })
-  }, [products, selectedCategoryIds, searchQuery])
-
   const selectedCategoryName = useMemo(() => {
     if (selectedCategoryId === null) return 'All Products'
     return categories.find((c) => c.id === selectedCategoryId)?.name || 'Products'
@@ -109,6 +107,16 @@ export default function ShopPage() {
     return map
   }, [categories])
 
+  const clearFilters = () => {
+    setSelectedCategoryId(null)
+    setSearchQuery('')
+    setSelectedBrand('')
+    setMinPrice('')
+    setMaxPrice('')
+    setInStockOnly(false)
+    setSortBy('relevance')
+  }
+
   return (
     <main className="shop-page">
       <div className="shop-container">
@@ -117,24 +125,19 @@ export default function ShopPage() {
           <h1>Shop</h1>
         </header>
 
-        {loading ? (
-          <div className="shop-status-box">
-            <h3>Loading catalog...</h3>
-            <p>Please wait while we retrieve the latest products.</p>
-          </div>
-        ) : error ? (
-          <div className="shop-status-box">
-            <h3>Something went wrong</h3>
-            <p>{error}</p>
-            <button type="button" className="shop-retry-btn" onClick={() => void loadData()}>
-              Try again
-            </button>
-          </div>
-        ) : (
-          <div className="shop-layout">
-            {/* Category Sidebar (Left) */}
-            <aside className="category-sidebar" aria-label="Product categories">
-              <h2 className="sidebar-title">Categories</h2>
+        <div className="shop-layout">
+          {/* Faceted Sidebar (Left) */}
+          <aside className="category-sidebar" aria-label="Product filters and categories">
+            <div className="sidebar-header-row">
+              <h2 className="sidebar-title">Filters</h2>
+              <button type="button" className="clear-filters-btn" onClick={clearFilters}>
+                Reset
+              </button>
+            </div>
+
+            {/* Category Filter */}
+            <div className="filter-group">
+              <h3 className="filter-group-title">Categories</h3>
               <ul className="category-list">
                 <li>
                   <button
@@ -143,7 +146,6 @@ export default function ShopPage() {
                     onClick={() => setSelectedCategoryId(null)}
                   >
                     <span>All Categories</span>
-                    <span className="category-count">{products.length}</span>
                   </button>
                 </li>
                 {parentCategories.map((parent) => {
@@ -158,7 +160,6 @@ export default function ShopPage() {
                         onClick={() => setSelectedCategoryId(parent.id)}
                       >
                         <span>{parent.name}</span>
-                        <span className="category-count">{categoryCounts[parent.id] || 0}</span>
                       </button>
 
                       {subs.length > 0 && (
@@ -171,7 +172,6 @@ export default function ShopPage() {
                                 onClick={() => setSelectedCategoryId(sub.id)}
                               >
                                 <span>{sub.name}</span>
-                                <span className="category-count">{categoryCounts[sub.id] || 0}</span>
                               </button>
                             </li>
                           ))}
@@ -181,15 +181,69 @@ export default function ShopPage() {
                   )
                 })}
               </ul>
-            </aside>
+            </div>
 
-            {/* Products Section (Right) */}
-            <section className="products-section" aria-label="Products">
-              <div className="products-toolbar">
-                <div className="products-title-group">
-                  <h2>{selectedCategoryName}</h2>
-                  <span className="products-count">({filteredProducts.length} items)</span>
-                </div>
+            {/* Price Range Filter */}
+            <div className="filter-group">
+              <h3 className="filter-group-title">Price Range ($)</h3>
+              <div className="price-range-inputs">
+                <input
+                  type="number"
+                  placeholder="Min"
+                  value={minPrice}
+                  onChange={(e) => setMinPrice(e.target.value)}
+                  className="price-input"
+                  min="0"
+                />
+                <span>-</span>
+                <input
+                  type="number"
+                  placeholder="Max"
+                  value={maxPrice}
+                  onChange={(e) => setMaxPrice(e.target.value)}
+                  className="price-input"
+                  min="0"
+                />
+              </div>
+            </div>
+
+            {/* Brand Filter */}
+            <div className="filter-group">
+              <h3 className="filter-group-title">Brand</h3>
+              <select
+                value={selectedBrand}
+                onChange={(e) => setSelectedBrand(e.target.value)}
+                className="filter-select"
+              >
+                <option value="">All Brands</option>
+                <option value="Apple">Apple</option>
+                <option value="Samsung">Samsung</option>
+                <option value="Generic">Generic</option>
+              </select>
+            </div>
+
+            {/* In Stock Filter */}
+            <div className="filter-group">
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={inStockOnly}
+                  onChange={(e) => setInStockOnly(e.target.checked)}
+                />
+                <span>In Stock Only</span>
+              </label>
+            </div>
+          </aside>
+
+          {/* Products Section (Right) */}
+          <section className="products-section" aria-label="Products">
+            <div className="products-toolbar">
+              <div className="products-title-group">
+                <h2>{selectedCategoryName}</h2>
+                <span className="products-count">({products.length} items)</span>
+              </div>
+
+              <div className="products-toolbar-actions">
                 <input
                   type="search"
                   placeholder="Search products..."
@@ -197,69 +251,103 @@ export default function ShopPage() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
+
+                <select
+                  className="sort-select"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  aria-label="Sort products"
+                >
+                  <option value="relevance">Sort: Relevance</option>
+                  <option value="price-low">Price: Low to High</option>
+                  <option value="price-high">Price: High to Low</option>
+                  <option value="rating">Rating: Highest First</option>
+                  <option value="newest">Newest Arrivals</option>
+                </select>
               </div>
+            </div>
 
-              {filteredProducts.length === 0 ? (
-                <div className="shop-status-box">
-                  <h3>No products found</h3>
-                  <p>Try selecting a different category or adjusting your search criteria.</p>
-                </div>
-              ) : (
-                <div className="products-grid">
-                  {filteredProducts.map((product) => {
-                    const imageUrl = images[product.id] || `https://picsum.photos/seed/${product.slug}/600/600`
-                    const categoryName = categoryMap.get(product.categoryId) || 'Product'
+            {loading ? (
+              <div className="shop-status-box">
+                <h3>Loading products...</h3>
+                <p>Applying filters and retrieving results.</p>
+              </div>
+            ) : error ? (
+              <div className="shop-status-box">
+                <h3>Something went wrong</h3>
+                <p>{error}</p>
+                <button type="button" className="shop-retry-btn" onClick={() => void loadData()}>
+                  Try again
+                </button>
+              </div>
+            ) : products.length === 0 ? (
+              <div className="shop-status-box">
+                <h3>No products found</h3>
+                <p>Try clearing or adjusting your filters to find what you're looking for.</p>
+                <button type="button" className="shop-retry-btn" onClick={clearFilters}>
+                  Clear all filters
+                </button>
+              </div>
+            ) : (
+              <div className="products-grid">
+                {products.map((product) => {
+                  const imageUrl = images[product.id] || `https://picsum.photos/seed/${product.slug}/600/600`
+                  const categoryName = categoryMap.get(product.categoryId) || 'Product'
 
-                    return (
-                      <article key={product.id} className="product-card">
-                        <Link to={`/products/${product.id}`} className="product-image-wrap">
-                          <img
-                            src={imageUrl}
-                            alt={product.name}
-                            className="product-image"
-                            loading="lazy"
-                            onError={(e) => {
-                              ;(e.target as HTMLImageElement).src = `https://picsum.photos/seed/${product.slug}/600/600`
-                            }}
-                          />
-                          <span
-                            className={`product-stock-badge ${product.stockQuantity <= 0 ? 'out-of-stock' : ''}`}
-                          >
-                            {product.stockQuantity > 0 ? `In Stock (${product.stockQuantity})` : 'Out of Stock'}
-                          </span>
-                        </Link>
+                  return (
+                    <article key={product.id} className="product-card">
+                      <Link to={`/products/${product.id}`} className="product-image-wrap">
+                        <img
+                          src={imageUrl}
+                          alt={product.name}
+                          className="product-image"
+                          loading="lazy"
+                          onError={(e) => {
+                            ;(e.target as HTMLImageElement).src = `https://picsum.photos/seed/${product.slug}/600/600`
+                          }}
+                        />
+                        <span
+                          className={`product-stock-badge ${product.stockQuantity <= 0 ? 'out-of-stock' : ''}`}
+                        >
+                          {product.stockQuantity > 0 ? `In Stock (${product.stockQuantity})` : 'Out of Stock'}
+                        </span>
+                      </Link>
 
-                        <div className="product-info">
+                      <div className="product-info">
+                        <div className="product-meta-row">
                           <span className="product-category-tag">{categoryName}</span>
-                          <h3 className="product-name">
-                            <Link to={`/products/${product.id}`} style={{ color: 'inherit', textDecoration: 'none' }}>
-                              {product.name}
-                            </Link>
-                          </h3>
-                          {product.description && (
-                            <p className="product-description">{product.description}</p>
+                          {product.rating !== null && product.rating !== undefined && (
+                            <span className="product-rating">⭐ {Number(product.rating).toFixed(1)}</span>
                           )}
-                          <div className="product-footer">
-                            <span className="product-price">
-                              ${Number(product.price).toFixed(2)}
-                            </span>
-                            <Link
-                              to={`/products/${product.id}`}
-                              className="add-to-cart-btn"
-                              style={{ textDecoration: 'none', display: 'inline-block' }}
-                            >
-                              View details
-                            </Link>
-                          </div>
                         </div>
-                      </article>
-                    )
-                  })}
-                </div>
-              )}
-            </section>
-          </div>
-        )}
+                        <h3 className="product-name">
+                          <Link to={`/products/${product.id}`} style={{ color: 'inherit', textDecoration: 'none' }}>
+                            {product.name}
+                          </Link>
+                        </h3>
+                        {product.description && (
+                          <p className="product-description">{product.description}</p>
+                        )}
+                        <div className="product-footer">
+                          <span className="product-price">
+                            ${Number(product.price).toFixed(2)}
+                          </span>
+                          <Link
+                            to={`/products/${product.id}`}
+                            className="add-to-cart-btn"
+                            style={{ textDecoration: 'none', display: 'inline-block' }}
+                          >
+                            View details
+                          </Link>
+                        </div>
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+            )}
+          </section>
+        </div>
       </div>
     </main>
   )

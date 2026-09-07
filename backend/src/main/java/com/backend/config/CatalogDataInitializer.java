@@ -71,8 +71,10 @@ public class CatalogDataInitializer implements CommandLineRunner {
                     product.setName(subName + " Product " + productNumber);
                     product.setSlug(subSlug + "-product-" + productNumber);
                     product.setSku(subSlug.toUpperCase().replace('-', '_') + "-" + productNumber);
+                    product.setBrand(def.parentName().equals("Electronics") ? "Apple" : "Generic");
                     product.setDescription("Sample high quality " + subName.toLowerCase() + " item.");
                     product.setPrice(BigDecimal.valueOf(1999L + productNumber * 1250L, 2));
+                    product.setRating(BigDecimal.valueOf(3.5 + (productNumber * 0.4)));
                     product.setStockQuantity(25);
                     product.setActive(true);
                     Product savedProduct = productRepository.save(product);

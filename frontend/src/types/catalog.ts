@@ -13,11 +13,13 @@ export interface Product {
   id: number
   categoryId: number
   brandId: string | null
+  brand?: string | null
   name: string
   slug: string
   sku: string
   description: string
   price: number
+  rating?: number | null
   stockQuantity: number
   weightKg?: number | null
   lengthCm?: number | null

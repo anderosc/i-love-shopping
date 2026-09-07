@@ -64,8 +64,15 @@ public class Product {
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal price;
 
+    @Column(name = "rating", precision = 3, scale = 2, columnDefinition = "numeric(3,2) default 0.00")
+    private BigDecimal rating = BigDecimal.valueOf(0.0);
+
+    @Column(name = "brand", length = 100)
+    private String brand;
+
     @Column(name = "stock_quantity", nullable = false, columnDefinition = "integer default 0")
     private Integer stockQuantity = 0;
+
 
     @Column(name = "weight_kg", precision = 10, scale = 3)
     private BigDecimal weightKg;
