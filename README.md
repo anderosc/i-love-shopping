@@ -498,3 +498,64 @@ cd frontend
 npm run lint
 npm run build
 ```
+
+---
+
+## Student Demonstration Answers
+
+### Project overview and B2C model
+
+This is a B2C (Business-to-Consumer) online shopping platform. This means that a business can show products to normal customers, and customers can browse the categories, search for products, create an account, and sign in. The README includes the project overview, technology choices, ERD, setup instructions, API endpoints, Docker instructions, and testing commands.
+
+### Authentication, CAPTCHA, and tokens
+
+Users can register and log in with an email and password. They can also use Google OAuth2, which lets Google confirm their identity instead of the user typing a password into this application. reCAPTCHA v3 is checked during registration to help block bots and automated account creation.
+
+A JWT has three parts separated by dots: `header.payload.signature`. The header says which signing algorithm is used. The payload contains claims such as the user email, expiry time, roles, and token ID. The signature proves that the server created the token and that nobody changed it. The payload is encoded but not secret, so passwords and other private information must not be stored there.
+
+The access token is kept only in React memory. It is not saved in local storage, so it disappears when the page is fully refreshed. The refresh token is stored as an HTTP-only cookie, meaning JavaScript cannot read it. On refresh, the old refresh token is marked as used and a new one is created. If somebody tries to use the old token again, the whole token family is revoked and the request is rejected.
+
+Logging out revokes the refresh token and stores the access-token ID in the revoked-token table until the access token expires. The JWT validator checks this table, so a revoked access token cannot be used again.
+
+Password recovery sends a one-time password by email. The code has an expiry time and is marked as used after successful verification. Two-factor authentication is optional: a logged-in user can set up a TOTP authenticator application, verify the code, and receive recovery codes. Login then requires the second factor when 2FA is enabled.
+
+Authentication forms are checked in both places. The React frontend gives quick feedback to the user. The backend also validates required fields, email format, password length and strength, password confirmation, and 2FA code format. Server-side validation is important because a person could bypass the frontend and call the API directly.
+
+### Database, ERD, and ACID
+
+I chose PostgreSQL because it is reliable and works well with relational data. It supports indexes, transactions, connections from many users, backups, replication, and partitioning for larger databases. For example, this project adds indexes for product category, brand, and price because those fields are used for browsing and filtering. If the platform grows, read replicas can help with product browsing, and partitioning can help with very large tables.
+
+ACID means Atomicity, Consistency, Isolation, and Durability. Atomicity means that all parts of one database action succeed or none of them do. Consistency means the database rules stay valid. Isolation means users doing actions at the same time do not corrupt each other's data. Durability means saved data stays saved even after a crash. These rules matter in e-commerce because actions like stock updates, account registration, and token rotation must not leave half-finished data.
+
+The ERD above shows the tables, their main attributes, primary keys, foreign keys, and how they connect. For example, one category can have many products, one product can have many images, one user can have many refresh tokens, and roles are connected to users through the `USER_ROLES` join table. A circle/crow's-foot relationship means zero or many related records, while a bar means one related record.
+
+### Product catalog, search, filters, and images
+
+Each product has an ID, name, description, price, stock quantity, category, brand, images, weight, and dimensions in both metric and imperial units. Categories can have parent and child categories, such as Electronics and Laptops, so browsing is easier.
+
+Search uses the `query` parameter and looks through product names and descriptions. PostgreSQL receives the filtering through Spring Data JPA specifications. The search also supports category, brand, minimum price, maximum price, and in-stock filters. These are the main facets shown in the shop page.
+
+Products can be sorted by price, rating, newest, and relevance. Relevance only makes sense when a search word exists. An exact name match is ranked first, then a partial name match, and then a description match. This makes a product with a matching name appear before one that only mentions the word in its description.
+
+Images are uploaded as multipart files. The backend saves the image file in persistent storage and saves the image metadata, product relationship, sort order, primary-image value, and URL in PostgreSQL. The backend also provides an endpoint for serving image files.
+
+### Testing approach
+
+I use automated tests while changing important logic and manual tests for the user interface and complete flows. The current automated tests check registration validation and CAPTCHA rejection, password hashing during registration, refresh-token rotation and reuse rejection, and the product catalog filter/sort request handling. I run them with:
+
+```bash
+cd backend
+./mvnw test
+```
+
+For a manual test, I register a user, log in, refresh the page, log out, try the protected page again, enable 2FA, and search/filter products in the shop page. I also test invalid emails, weak passwords, wrong 2FA codes, and an expired or reused refresh token.
+
+The current automated suite has unit and controller-level coverage, but dedicated API integration tests and Spring Security authorization tests still need to be added for complete test coverage.
+
+### Architecture and scalability
+
+The application uses a separate React frontend, Spring Boot REST backend, and PostgreSQL database. This keeps the user interface, business logic, and data storage separate. The frontend can be served independently, and the backend can be scaled to more instances behind a load balancer. Stateless JWT access tokens support this because the backend does not need to keep a server session for every user. PostgreSQL indexes and transaction support help the catalog and security data stay fast and consistent as the number of users and products grows.
+
+### Docker
+
+The application is containerized with Docker Compose. Docker starts PostgreSQL, the Spring Boot backend, and the React frontend, so Docker Desktop is the only runtime prerequisite on the host computer. The database and product-image folders use Docker volumes, so data remains available after containers are stopped and started again.
