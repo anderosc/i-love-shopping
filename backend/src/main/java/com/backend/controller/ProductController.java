@@ -31,7 +31,7 @@ public class ProductController {
     }
 
     @GetMapping("/{id}")
-    public ProductResponse findById(@PathVariable UUID id) {
+    public ProductResponse findById(@PathVariable Long id) {
         return productService.findById(id);
     }
 
@@ -48,7 +48,7 @@ public class ProductController {
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
-    public void delete(@PathVariable UUID id) {
+    public void delete(@PathVariable Long id) {
         productService.delete(id);
     }
 }

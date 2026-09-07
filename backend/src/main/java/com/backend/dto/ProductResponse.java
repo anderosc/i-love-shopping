@@ -7,8 +7,8 @@ import java.util.UUID;
 import com.backend.entity.Product;
 
 public record ProductResponse(
-        UUID id,
-        UUID categoryId,
+        Long id,
+        Long categoryId,
         UUID brandId,
         String name,
         String slug,

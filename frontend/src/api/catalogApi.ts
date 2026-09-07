@@ -25,7 +25,7 @@ export async function getProductImages(): Promise<ProductImage[]> {
   return response.json()
 }
 
-export async function getProductById(id: string): Promise<Product> {
+export async function getProductById(id: number | string): Promise<Product> {
   const response = await fetch(apiUrl(`/api/products/${id}`))
   if (!response.ok) {
     if (response.status === 404) {
@@ -47,7 +47,7 @@ export async function getProductBySlug(slug: string): Promise<Product> {
   return response.json()
 }
 
-export async function getProductImagesByProductId(productId: string): Promise<ProductImage[]> {
+export async function getProductImagesByProductId(productId: number | string): Promise<ProductImage[]> {
   const response = await fetch(apiUrl(`/api/product-images/product/${productId}`))
   if (!response.ok) {
     throw new Error(`Failed to load product images (${response.status})`)

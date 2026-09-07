@@ -24,11 +24,16 @@ export default function ProductPage() {
         setError(null)
         setAddedMessage(null)
 
-        // Try fetching by ID (UUID), if it fails or isn't UUID, try fetching by slug
+        // Try fetching by ID (number) or slug
         let prod: Product
-        try {
-          prod = await getProductById(id)
-        } catch {
+        const numericId = Number(id)
+        if (!isNaN(numericId) && numericId > 0) {
+          try {
+            prod = await getProductById(numericId)
+          } catch {
+            prod = await getProductBySlug(id)
+          }
+        } else {
           prod = await getProductBySlug(id)
         }
 

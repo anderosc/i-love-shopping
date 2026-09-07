@@ -1,13 +1,12 @@
 package com.backend.dto;
 
 import java.time.LocalDateTime;
-import java.util.UUID;
 
 import com.backend.entity.Category;
 
 public record CategoryResponse(
-        UUID id,
-        UUID parentId,
+        Long id,
+        Long parentId,
         String name,
         String slug,
         String description,

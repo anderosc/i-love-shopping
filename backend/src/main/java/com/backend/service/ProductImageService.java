@@ -35,7 +35,7 @@ public class ProductImageService {
     }
 
     @Transactional(readOnly = true)
-    public List<ProductImageResponse> findAll(UUID productId) {
+    public List<ProductImageResponse> findAll(Long productId) {
         if (!productRepository.existsById(productId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found.");
         }
@@ -51,7 +51,7 @@ public class ProductImageService {
 
     @Transactional
     public ProductImageResponse create(
-            UUID productId,
+            Long productId,
             MultipartFile imageFile,
             String altText,
             Integer sortOrder,
@@ -59,13 +59,19 @@ public class ProductImageService {
         if (imageFile == null || imageFile.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An image file is required.");
         }
-        if (imageFile.getContentType() == null || !imageFile.getContentType().startsWith("image/")) {
+        
+        String contentType = imageFile.getContentType();
+        String originalFilename = imageFile.getOriginalFilename();
+        boolean isImageContentType = contentType != null && contentType.startsWith("image/");
+        boolean hasImageExtension = originalFilename != null && originalFilename.toLowerCase().matches(".*\\.(jpg|jpeg|png|gif|webp|svg)$");
+
+        if (!isImageContentType && !hasImageExtension) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only image files are supported.");
         }
 
         ProductImage image = new ProductImage();
         image.setProduct(productRepository.findById(productId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Product not found.")));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Product with ID " + productId + " not found.")));
 
         String filename = UUID.randomUUID() + extension(imageFile.getOriginalFilename());
         try {
@@ -88,7 +94,7 @@ public class ProductImageService {
     }
 
     @Transactional
-    public void delete(UUID id) {
+    public void delete(Long id) {
         ProductImage image = imageRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product image not found."));
         imageRepository.delete(image);

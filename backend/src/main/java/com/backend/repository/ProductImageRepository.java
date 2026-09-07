@@ -1,14 +1,13 @@
 package com.backend.repository;
 
 import java.util.List;
-import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.backend.entity.ProductImage;
 
-public interface ProductImageRepository extends JpaRepository<ProductImage, UUID> {
+public interface ProductImageRepository extends JpaRepository<ProductImage, Long> {
     List<ProductImage> findAllByOrderBySortOrderAsc();
 
-    List<ProductImage> findAllByProductIdOrderBySortOrderAsc(UUID productId);
+    List<ProductImage> findAllByProductIdOrderBySortOrderAsc(Long productId);
 }

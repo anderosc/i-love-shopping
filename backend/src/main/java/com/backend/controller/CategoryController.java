@@ -38,7 +38,7 @@ public class CategoryController {
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
-    public void delete(@PathVariable UUID id) {
+    public void delete(@PathVariable Long id) {
         categoryService.delete(id);
     }
 }

@@ -8,7 +8,7 @@ export default function ShopPage() {
   const [categories, setCategories] = useState<Category[]>([])
   const [products, setProducts] = useState<Product[]>([])
   const [images, setImages] = useState<Record<string, string>>({})
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
+  const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -49,7 +49,7 @@ export default function ShopPage() {
   }, [categories])
 
   const subCategoriesByParent = useMemo(() => {
-    const map = new Map<string, Category[]>()
+    const map = new Map<number, Category[]>()
     for (const cat of categories) {
       if (cat.parentId) {
         const list = map.get(cat.parentId) || []
@@ -61,12 +61,12 @@ export default function ShopPage() {
   }, [categories])
 
   const categoryCounts = useMemo(() => {
-    const directCounts: Record<string, number> = {}
+    const directCounts: Record<number, number> = {}
     for (const product of products) {
       directCounts[product.categoryId] = (directCounts[product.categoryId] || 0) + 1
     }
 
-    const totalCounts: Record<string, number> = { ...directCounts }
+    const totalCounts: Record<number, number> = { ...directCounts }
     for (const parent of parentCategories) {
       const subs = subCategoriesByParent.get(parent.id) || []
       let total = directCounts[parent.id] || 0
@@ -79,9 +79,9 @@ export default function ShopPage() {
   }, [products, parentCategories, subCategoriesByParent])
 
   const selectedCategoryIds = useMemo(() => {
-    if (!selectedCategoryId) return null
+    if (selectedCategoryId === null) return null
     const subCategories = subCategoriesByParent.get(selectedCategoryId) || []
-    const ids = new Set<string>([selectedCategoryId, ...subCategories.map((s) => s.id)])
+    const ids = new Set<number>([selectedCategoryId, ...subCategories.map((s) => s.id)])
     return ids
   }, [selectedCategoryId, subCategoriesByParent])
 
@@ -97,12 +97,12 @@ export default function ShopPage() {
   }, [products, selectedCategoryIds, searchQuery])
 
   const selectedCategoryName = useMemo(() => {
-    if (!selectedCategoryId) return 'All Products'
+    if (selectedCategoryId === null) return 'All Products'
     return categories.find((c) => c.id === selectedCategoryId)?.name || 'Products'
   }, [categories, selectedCategoryId])
 
   const categoryMap = useMemo(() => {
-    const map = new Map<string, string>()
+    const map = new Map<number, string>()
     for (const cat of categories) {
       map.set(cat.id, cat.name)
     }

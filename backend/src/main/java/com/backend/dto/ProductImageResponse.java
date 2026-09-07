@@ -6,8 +6,8 @@ import java.util.UUID;
 import com.backend.entity.ProductImage;
 
 public record ProductImageResponse(
-        UUID id,
-        UUID productId,
+        Long id,
+        Long productId,
         String imageUrl,
         String altText,
         Integer sortOrder,

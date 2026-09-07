@@ -38,14 +38,14 @@ public class CategoryService {
     }
 
     @Transactional
-    public void delete(UUID id) {
+    public void delete(Long id) {
         if (!categoryRepository.existsById(id)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Category not found.");
         }
         categoryRepository.deleteById(id);
     }
 
-    private Category getCategory(UUID id) {
+    private Category getCategory(Long id) {
         return categoryRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Parent category not found."));
     }

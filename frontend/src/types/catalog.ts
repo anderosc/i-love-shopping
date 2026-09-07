@@ -1,6 +1,6 @@
 export interface Category {
-  id: string
-  parentId: string | null
+  id: number
+  parentId: number | null
   name: string
   slug: string
   description: string
@@ -10,8 +10,8 @@ export interface Category {
 }
 
 export interface Product {
-  id: string
-  categoryId: string
+  id: number
+  categoryId: number
   brandId: string | null
   name: string
   slug: string
@@ -32,8 +32,8 @@ export interface Product {
 }
 
 export interface ProductImage {
-  id: string
-  productId: string
+  id: number
+  productId: number
   imageUrl: string
   altText: string | null
   sortOrder: number

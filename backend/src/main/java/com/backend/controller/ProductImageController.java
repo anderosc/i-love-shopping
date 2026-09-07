@@ -37,18 +37,18 @@ public class ProductImageController {
     }
 
     @GetMapping("/product/{productId}")
-    public List<ProductImageResponse> findByProduct(@PathVariable UUID productId) {
+    public List<ProductImageResponse> findByProduct(@PathVariable Long productId) {
         return imageService.findAll(productId);
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ProductImageResponse create(
-            @RequestParam UUID productId,
+            @RequestParam("productId") Long productId,
             @RequestParam("image") MultipartFile image,
-            @RequestParam(required = false) String altText,
-            @RequestParam(required = false) Integer sortOrder,
-            @RequestParam(required = false) Boolean primaryImage) {
+            @RequestParam(value = "altText", required = false) String altText,
+            @RequestParam(value = "sortOrder", required = false) Integer sortOrder,
+            @RequestParam(value = "primaryImage", required = false) Boolean primaryImage) {
         return imageService.create(productId, image, altText, sortOrder, primaryImage);
     }
 
@@ -67,7 +67,7 @@ public class ProductImageController {
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
-    public void delete(@PathVariable UUID id) {
+    public void delete(@PathVariable Long id) {
         imageService.delete(id);
     }
 }

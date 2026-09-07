@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 public record ProductRequest(
-        UUID categoryId,
+        Long categoryId,
         UUID brandId,
         String name,
         String slug,
