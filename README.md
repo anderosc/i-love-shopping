@@ -237,24 +237,67 @@ The payload is encoded, not encrypted; sensitive data must never be placed in it
 
 Docker Compose runs PostgreSQL, the Spring Boot backend, and the production React frontend. Java, Maven, Node.js, npm, and PostgreSQL are installed inside the containers.
 
-1. Create the Compose environment file:
-   ```bash
-   cp .env.example .env
+#### Install Docker Desktop (Windows)
+
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+2. Enable CPU virtualization in BIOS/UEFI if Docker Desktop reports that it is unavailable.
+3. In an Administrator PowerShell window, enable the WSL 2 requirements:
+   ```powershell
+   dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart
+   dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart
+   bcdedit /set hypervisorlaunchtype auto
    ```
-   On PowerShell:
+4. Restart Windows, then run `wsl --install` in PowerShell if WSL is not already installed.
+5. Start Docker Desktop and wait until it shows **Engine running**. Verify the installation:
+   ```powershell
+   docker --version
+   docker compose version
+   ```
+
+#### Start the application
+
+1. Create the Compose environment file:
    ```powershell
    Copy-Item .env.example .env
    ```
-2. Set `DB_PASSWORD` and a Base64-encoded 32-byte `JWT_SECRET` in `.env`. Generate the secret with:
-   ```bash
-   openssl rand -base64 32
+2. Edit the root `.env` file. Do not use `backend/.env` for Docker:
+   ```env
+   DB_NAME=shopping
+   DB_USERNAME=postgres
+   DB_PASSWORD=choose-a-strong-password
+   JWT_SECRET=replace-with-a-base64-encoded-32-byte-secret
+   ...
+   ```
+   Generate a JWT secret in PowerShell:
+   ```powershell
+   [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }))
    ```
 3. Build and start the complete application:
-   ```bash
+   ```powershell
    docker compose up --build -d
    ```
 
 The frontend is available at `http://localhost:5173` and the backend at `http://localhost:8080`. Stop the stack with `docker compose down`; add `-v` only when you intentionally want to remove the database and uploaded-image volumes.
+
+#### Docker commands
+
+Run all commands from the project root, the directory containing `compose.yml`.
+
+| Task | Command |
+| :--- | :--- |
+| Start containers | `docker compose up -d` |
+| Rebuild after code changes | `docker compose up --build -d` |
+| Check status | `docker compose ps` |
+| View backend logs | `docker compose logs -f backend` |
+| Stop containers, keep data | `docker compose down` |
+| Start with an empty database and uploads | `docker compose down -v` then `docker compose up --build -d` |
+
+#### Troubleshooting
+
+- **`docker` is not recognized:** Install Docker Desktop, start it, then open a new PowerShell window.
+- **`dockerDesktopLinuxEngine` cannot be found:** Docker Desktop is stopped. Start it and wait for **Engine running**.
+- **Port `5173` or `8080` is already allocated:** Stop the other stack with `docker compose down`, or choose a different host port in `compose.yml`; for example, change `"5173:80"` to `"5174:80"`.
+- **Registration returns an error after an old image is running:** Rebuild the backend using `docker compose up --build -d`.
 
 ---
 
