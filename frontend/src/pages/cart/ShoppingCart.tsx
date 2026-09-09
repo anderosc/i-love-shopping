@@ -48,7 +48,7 @@ export default function ShoppingCart() {
                   <div className="cart-item-quantity">
                     <button
                       type="button"
-                      onClick={() => void updateItem(item.productId, Math.max(1, item.quantity - 1))}
+                      onClick={() => updateItem(item.productId, Math.max(1, item.quantity - 1)).catch(() => {})}
                       aria-label={`Decrease quantity of ${item.productName}`}
                     >
                       -
@@ -56,7 +56,7 @@ export default function ShoppingCart() {
                     <span>{item.quantity}</span>
                     <button
                       type="button"
-                      onClick={() => void updateItem(item.productId, item.quantity + 1)}
+                      onClick={() => updateItem(item.productId, item.quantity + 1).catch(() => {})}
                       aria-label={`Increase quantity of ${item.productName}`}
                     >
                       +
@@ -68,7 +68,7 @@ export default function ShoppingCart() {
                   <button
                     type="button"
                     className="cart-item-remove"
-                    onClick={() => void removeItem(item.productId)}
+                    onClick={() => removeItem(item.productId).catch(() => {})}
                     aria-label={`Remove ${item.productName} from cart`}
                   >
                     Remove
@@ -78,12 +78,18 @@ export default function ShoppingCart() {
             </ul>
 
             <div className="cart-summary">
-              <button type="button" className="cart-clear-btn" onClick={() => void clearCart()}>
+              <button type="button" className="cart-clear-btn" onClick={() => clearCart().catch(() => {})}>
                 Clear cart
               </button>
               <span className="cart-subtotal">
                 Subtotal: {cart.currency} {cart.subtotal.toFixed(2)}
               </span>
+            </div>
+
+            <div className="cart-checkout-row">
+              <Link to="/checkout" className="cart-checkout-btn">
+                Proceed to Checkout
+              </Link>
             </div>
           </>
         )}

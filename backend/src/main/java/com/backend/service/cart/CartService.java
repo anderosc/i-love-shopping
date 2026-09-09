@@ -66,6 +66,9 @@ public class CartService {
         }
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Product not found."));
+        if (product.getStockQuantity() <= 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This product is out of stock.");
+        }
 
         CartAndGuestToken resolved = getOrCreateCart(user, rawGuestToken);
         Cart cart = resolved.cart();
@@ -78,7 +81,17 @@ public class CartService {
                     newItem.setQuantity(0);
                     return newItem;
                 });
-        item.setQuantity(item.getQuantity() + quantity);
+        int newQuantity = item.getQuantity() + quantity;
+        if (newQuantity > product.getStockQuantity()) {
+            int remaining = product.getStockQuantity() - item.getQuantity();
+            if (remaining <= 0) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT, "You already have the maximum available quantity in your cart.");
+            }
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Only " + remaining + " more unit(s) available for this product.");
+        }
+        item.setQuantity(newQuantity);
         cartItemRepository.save(item);
         touchCart(cart);
 
@@ -94,6 +107,11 @@ public class CartService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Cart not found."));
         CartItem item = cartItemRepository.findByCartIdAndProductId(cart.getId(), productId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Cart item not found."));
+        if (quantity > item.getProduct().getStockQuantity()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Only " + item.getProduct().getStockQuantity() + " unit(s) available for this product.");
+        }
         item.setQuantity(quantity);
         cartItemRepository.save(item);
         touchCart(cart);

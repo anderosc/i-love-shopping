@@ -121,6 +121,26 @@
   font-weight: 700;
 }
 
+.cart-checkout-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.cart-checkout-btn {
+  display: inline-block;
+  padding: 12px 24px;
+  border-radius: 8px;
+  background: #0f4c5c;
+  color: white;
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.cart-checkout-btn:hover {
+  background: #0b3742;
+}
+
 @media (max-width: 700px) {
   .cart-item-row {
     grid-template-columns: 1fr;

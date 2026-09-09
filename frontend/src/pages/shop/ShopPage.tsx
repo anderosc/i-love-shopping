@@ -21,15 +21,27 @@ export default function ShopPage() {
   const [error, setError] = useState<string | null>(null)
   const [addingProductId, setAddingProductId] = useState<number | null>(null)
   const [addedProductId, setAddedProductId] = useState<number | null>(null)
+  const [cartErrorByProductId, setCartErrorByProductId] = useState<Record<number, string>>({})
 
   const handleAddToCart = async (product: Product) => {
     setAddingProductId(product.id)
+    setCartErrorByProductId((current) => {
+      const { [product.id]: _removed, ...rest } = current
+      return rest
+    })
     try {
       await addItem(product.id, 1)
       setAddedProductId(product.id)
       setTimeout(() => setAddedProductId((current) => (current === product.id ? null : current)), 2000)
-    } catch {
-      // error message is surfaced via cart context state
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Could not add the item to the cart.'
+      setCartErrorByProductId((current) => ({ ...current, [product.id]: message }))
+      setTimeout(() => {
+        setCartErrorByProductId((current) => {
+          const { [product.id]: _removed, ...rest } = current
+          return rest
+        })
+      }, 4000)
     } finally {
       setAddingProductId(null)
     }
@@ -364,6 +376,9 @@ export default function ShopPage() {
                                   : 'Add to Cart'}
                           </button>
                         </div>
+                        {cartErrorByProductId[product.id] && (
+                          <p className="cart-item-error">{cartErrorByProductId[product.id]}</p>
+                        )}
                       </div>
                     </article>
                   )

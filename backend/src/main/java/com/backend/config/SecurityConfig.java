@@ -83,7 +83,8 @@ public class SecurityConfig {
                                 "/api/categories/**",
                                 "/api/products/**",
                                 "/api/product-images/**",
-                                "/api/attributes/**"
+                                "/api/attributes/**",
+                                "/api/brands/**"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )

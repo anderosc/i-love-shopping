@@ -16,6 +16,7 @@ export default function ProductPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [addedMessage, setAddedMessage] = useState<string | null>(null)
+  const [cartError, setCartError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!id) return
@@ -77,13 +78,14 @@ export default function ProductPage() {
 
   const handleAddToCart = () => {
     if (!product) return
+    setCartError(null)
     addItem(product.id, quantity)
       .then(() => {
         setAddedMessage(`Added ${quantity} item(s) to cart!`)
         setTimeout(() => setAddedMessage(null), 3000)
       })
       .catch((err) => {
-        setError(err instanceof Error ? err.message : 'Could not add the item to the cart.')
+        setCartError(err instanceof Error ? err.message : 'Could not add the item to the cart.')
       })
   }
 
@@ -206,6 +208,12 @@ export default function ProductPage() {
                 {addedMessage && (
                   <div className="success-message" style={{ marginTop: '10px' }}>
                     {addedMessage}
+                  </div>
+                )}
+
+                {cartError && (
+                  <div className="cart-error-message" style={{ marginTop: '10px', color: '#b91c1c' }}>
+                    {cartError}
                   </div>
                 )}
               </div>

@@ -420,6 +420,12 @@
   cursor: not-allowed;
 }
 
+.cart-item-error {
+  margin: 6px 0 0;
+  font-size: 0.8rem;
+  color: #b91c1c;
+}
+
 /* Status States */
 .shop-status-box {
   background: #ffffff;
