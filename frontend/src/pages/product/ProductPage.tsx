@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getCategories, getProductById, getProductBySlug, getProductImagesByProductId } from '../../api/catalogApi'
+import { useCart } from '../../context/useCart'
 import type { Category, Product, ProductImage } from '../../types/catalog'
 import './ProductPage.css'
 
 export default function ProductPage() {
   const { id } = useParams<{ id: string }>()
+  const { addItem } = useCart()
   const [product, setProduct] = useState<Product | null>(null)
   const [category, setCategory] = useState<Category | null>(null)
   const [images, setImages] = useState<ProductImage[]>([])
@@ -74,8 +76,15 @@ export default function ProductPage() {
   }
 
   const handleAddToCart = () => {
-    setAddedMessage(`Added ${quantity} item(s) to cart!`)
-    setTimeout(() => setAddedMessage(null), 3000)
+    if (!product) return
+    addItem(product.id, quantity)
+      .then(() => {
+        setAddedMessage(`Added ${quantity} item(s) to cart!`)
+        setTimeout(() => setAddedMessage(null), 3000)
+      })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : 'Could not add the item to the cart.')
+      })
   }
 
   return (

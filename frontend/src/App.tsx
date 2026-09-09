@@ -8,6 +8,7 @@ import ForgotPassword from "./pages/forgotPassword/ForgotPassword.tsx";
 import ProfileSettings from "./pages/user/ProfileSettings.tsx";
 import ShopPage from "./pages/shop/ShopPage.tsx";
 import ProductPage from "./pages/product/ProductPage.tsx";
+import ShoppingCart from "./pages/cart/ShoppingCart.tsx";
 
 function App() {
   const { isAuthenticated, authReady } = useAuth()
@@ -24,6 +25,7 @@ function App() {
             <Route path="/shop" element={<ShopPage />} />
             <Route path="/products/:id" element={<ProductPage />} />
             <Route path="/shop/product/:id" element={<ProductPage />} />
+            <Route path="/cart" element={<ShoppingCart />} />
             <Route
               path="/login"
               element={isAuthenticated ? <Navigate to="/" replace /> : <AuthPage key="login" initialMode="login" />}

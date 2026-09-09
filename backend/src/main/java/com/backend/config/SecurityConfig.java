@@ -75,7 +75,8 @@ public class SecurityConfig {
                                 "/oauth2/authorization/**",
                                 "/login/oauth2/code/**",
                                 "/error",
-                                "/forgotpassword/**"
+                                "/forgotpassword/**",
+                                "/api/cart/**"
                         ).permitAll()
                         .requestMatchers(
                                 org.springframework.http.HttpMethod.GET,

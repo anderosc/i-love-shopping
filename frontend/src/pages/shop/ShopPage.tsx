@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getCategories, getProductImages, getProducts } from '../../api/catalogApi'
+import { useCart } from '../../context/useCart'
 import type { Category, Product, ProductImage } from '../../types/catalog'
 import './ShopPage.css'
 
 export default function ShopPage() {
+  const { addItem } = useCart()
   const [categories, setCategories] = useState<Category[]>([])
   const [products, setProducts] = useState<Product[]>([])
   const [images, setImages] = useState<Record<string, string>>({})
@@ -17,6 +19,21 @@ export default function ShopPage() {
   const [sortBy, setSortBy] = useState<string>('relevance')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [addingProductId, setAddingProductId] = useState<number | null>(null)
+  const [addedProductId, setAddedProductId] = useState<number | null>(null)
+
+  const handleAddToCart = async (product: Product) => {
+    setAddingProductId(product.id)
+    try {
+      await addItem(product.id, 1)
+      setAddedProductId(product.id)
+      setTimeout(() => setAddedProductId((current) => (current === product.id ? null : current)), 2000)
+    } catch {
+      // error message is surfaced via cart context state
+    } finally {
+      setAddingProductId(null)
+    }
+  }
 
   const loadData = async () => {
     try {
@@ -332,13 +349,20 @@ export default function ShopPage() {
                           <span className="product-price">
                             ${Number(product.price).toFixed(2)}
                           </span>
-                          <Link
-                            to={`/products/${product.id}`}
+                          <button
+                            type="button"
                             className="add-to-cart-btn"
-                            style={{ textDecoration: 'none', display: 'inline-block' }}
+                            disabled={product.stockQuantity <= 0 || addingProductId === product.id}
+                            onClick={() => void handleAddToCart(product)}
                           >
-                            View details
-                          </Link>
+                            {product.stockQuantity <= 0
+                              ? 'Out of Stock'
+                              : addingProductId === product.id
+                                ? 'Adding...'
+                                : addedProductId === product.id
+                                  ? 'Added ✓'
+                                  : 'Add to Cart'}
+                          </button>
                         </div>
                       </div>
                     </article>

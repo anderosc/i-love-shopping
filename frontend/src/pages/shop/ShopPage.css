@@ -407,11 +407,17 @@
   border-radius: 8px;
   font-weight: 600;
   cursor: pointer;
+  border: none;
   transition: background 0.2s ease;
 }
 
 .add-to-cart-btn:hover {
   background: #0b3742;
+}
+
+.add-to-cart-btn:disabled {
+  background: #94a3b8;
+  cursor: not-allowed;
 }
 
 /* Status States */
