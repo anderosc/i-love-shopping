@@ -7,7 +7,7 @@ import './ProductPage.css'
 
 export default function ProductPage() {
   const { id } = useParams<{ id: string }>()
-  const { addItem } = useCart()
+  const { cart, addItem } = useCart()
   const [product, setProduct] = useState<Product | null>(null)
   const [category, setCategory] = useState<Category | null>(null)
   const [images, setImages] = useState<ProductImage[]>([])
@@ -66,12 +66,21 @@ export default function ProductPage() {
     void loadProduct()
   }, [id])
 
+  const cartQuantityForProduct = product
+    ? cart.items.find((item) => item.productId === product.id)?.quantity ?? 0
+    : 0
+  const remainingStock = product ? Math.max(0, product.stockQuantity - cartQuantityForProduct) : 0
+
+  useEffect(() => {
+    setQuantity((prev) => Math.min(Math.max(prev, 1), Math.max(remainingStock, 1)))
+  }, [remainingStock])
+
   const handleQuantityChange = (delta: number) => {
     if (!product) return
     setQuantity((prev) => {
       const next = prev + delta
       if (next < 1) return 1
-      if (next > product.stockQuantity) return product.stockQuantity
+      if (next > remainingStock) return remainingStock
       return next
     })
   }
@@ -180,7 +189,7 @@ export default function ProductPage() {
                       type="button"
                       className="quantity-btn"
                       onClick={() => handleQuantityChange(-1)}
-                      disabled={quantity <= 1 || product.stockQuantity <= 0}
+                      disabled={quantity <= 1 || remainingStock <= 0}
                     >
                       -
                     </button>
@@ -189,7 +198,7 @@ export default function ProductPage() {
                       type="button"
                       className="quantity-btn"
                       onClick={() => handleQuantityChange(1)}
-                      disabled={quantity >= product.stockQuantity || product.stockQuantity <= 0}
+                      disabled={quantity >= remainingStock || remainingStock <= 0}
                     >
                       +
                     </button>
@@ -198,10 +207,10 @@ export default function ProductPage() {
                   <button
                     type="button"
                     className="add-cart-primary-btn"
-                    disabled={product.stockQuantity <= 0}
+                    disabled={remainingStock <= 0}
                     onClick={handleAddToCart}
                   >
-                    {product.stockQuantity > 0 ? 'Add to Cart' : 'Out of Stock'}
+                    {remainingStock > 0 ? 'Add to Cart' : 'Out of Stock'}
                   </button>
                 </div>
 

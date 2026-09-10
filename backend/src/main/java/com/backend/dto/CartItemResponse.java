@@ -13,6 +13,7 @@ public record CartItemResponse(
         BigDecimal productPrice,
         String productImageUrl,
         Integer quantity,
+        Integer stockQuantity,
         LocalDateTime createdAt,
         LocalDateTime updatedAt) {
 
@@ -25,6 +26,7 @@ public record CartItemResponse(
                 cartItem.getProduct().getPrice(),
                 productImageUrl,
                 cartItem.getQuantity(),
+                cartItem.getProduct().getStockQuantity(),
                 cartItem.getCreatedAt(),
                 cartItem.getUpdatedAt());
     }

@@ -58,6 +58,7 @@ export default function ShoppingCart() {
                       type="button"
                       onClick={() => updateItem(item.productId, item.quantity + 1).catch(() => {})}
                       aria-label={`Increase quantity of ${item.productName}`}
+                      disabled={item.quantity >= item.stockQuantity}
                     >
                       +
                     </button>

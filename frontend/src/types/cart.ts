@@ -6,6 +6,7 @@ export interface CartItem {
   productPrice: number
   productImageUrl: string | null
   quantity: number
+  stockQuantity: number
   createdAt?: string
   updatedAt?: string
 }

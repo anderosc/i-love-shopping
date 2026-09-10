@@ -51,22 +51,21 @@ function TopBar() {
           </nav>
 
           <div className="account-actions">
-            {isAuthenticated ? (
-              <>
-                <Link
-                  to="/cart"
-                  className="cart-link"
-                  onClick={closeMenu}
-                  aria-label={`Shopping cart, ${itemCount} item${itemCount === 1 ? '' : 's'}, total ${cart.currency} ${cart.subtotal.toFixed(2)}`}
-                >
-                  <span className="cart-link-icon" aria-hidden="true">🛒</span>
-                  <span className="cart-link-total">
-                    {cart.currency} {cart.subtotal.toFixed(2)}
-                  </span>
-                  {itemCount > 0 && <span className="cart-badge">{itemCount}</span>}
-                </Link>
+            <Link
+              to="/cart"
+              className="cart-link"
+              onClick={closeMenu}
+              aria-label={`Shopping cart, ${itemCount} item${itemCount === 1 ? '' : 's'}, total ${cart.currency} ${cart.subtotal.toFixed(2)}`}
+            >
+              <span className="cart-link-icon" aria-hidden="true">🛒</span>
+              <span className="cart-link-total">
+                {cart.currency} {cart.subtotal.toFixed(2)}
+              </span>
+              {itemCount > 0 && <span className="cart-badge">{itemCount}</span>}
+            </Link>
 
-                <div className="profile-menu-container">
+            {isAuthenticated ? (
+              <div className="profile-menu-container">
                 <button
                   type="button"
                   className="profile-button"
@@ -94,8 +93,7 @@ function TopBar() {
                     </Button>
                   </div>
                 )}
-                </div>
-              </>
+              </div>
             ) : (
               <>
                 <LinkButton to="/login" variant="secondary" onClick={closeMenu}>
