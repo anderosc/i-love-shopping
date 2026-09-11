@@ -34,12 +34,18 @@ public class PasswordResetToken {
 
     @Column(nullable = false)
     private Integer otp;
+
+    @Column(length = 64, unique = true)
+    private String resetTokenHash;
     
     @Column(nullable = false)
     private LocalDateTime expiresAt;
 
     @Column
     private LocalDateTime usedAt;
+
+    @Column
+    private LocalDateTime verifiedAt;
 
     @Column(nullable = false)
     private LocalDateTime createdAt;

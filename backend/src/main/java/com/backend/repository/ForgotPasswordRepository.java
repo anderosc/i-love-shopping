@@ -15,6 +15,8 @@ public interface ForgotPasswordRepository extends JpaRepository<PasswordResetTok
     @Query("select fp from PasswordResetToken fp where fp.otp = ?1 and fp.user = ?2")
     Optional<PasswordResetToken> findByOtpAndUser( Integer otp, User user);
 
+    Optional<PasswordResetToken> findByResetTokenHash(String resetTokenHash);
+
     @Transactional
     void deleteByUser(User user);
 }

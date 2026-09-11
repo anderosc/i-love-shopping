@@ -27,7 +27,7 @@ public class User2FA {
     @JoinColumn(name = "user_id")
     private User user;
 
-    @Column(name = "secret_encrypted", nullable = false, length = 255)
+    @Column(name = "secret_encrypted", length = 255)
     private String secretEncrypted;
 
     @Column(nullable = false)

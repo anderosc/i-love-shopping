@@ -35,14 +35,17 @@ public class TwoFactorService {
     private final User2FARepository user2FARepository;
     private final User2FARecoveryCodeRepository recoveryCodeRepository;
     private final PasswordEncoder passwordEncoder;
+    private final TotpSecretCrypto totpSecretCrypto;
 
     public TwoFactorService(
             User2FARepository user2FARepository,
             User2FARecoveryCodeRepository recoveryCodeRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            TotpSecretCrypto totpSecretCrypto) {
         this.user2FARepository = user2FARepository;
         this.recoveryCodeRepository = recoveryCodeRepository;
         this.passwordEncoder = passwordEncoder;
+        this.totpSecretCrypto = totpSecretCrypto;
     }
 
     public User2FASetupDto createSetup(User user) {
@@ -55,7 +58,7 @@ public class TwoFactorService {
             user2FA.setCreatedAt(LocalDateTime.now());
         }
 
-        user2FA.setSecretEncrypted(secret);
+        user2FA.setSecretEncrypted(totpSecretCrypto.encrypt(secret));
         user2FA.setEnabled(false);
         user2FA.setEnabledAt(null);
         user2FARepository.save(user2FA);
@@ -76,9 +79,15 @@ public class TwoFactorService {
             return false;
         }
 
+        String storedSecret = user2FA.getSecretEncrypted();
+        String secret = totpSecretCrypto.decrypt(storedSecret);
         long currentWindow = Instant.now().getEpochSecond() / TIME_STEP_SECONDS;
         for (long offset = -1; offset <= 1; offset++) {
-            if (generateCode(user2FA.getSecretEncrypted(), currentWindow + offset).equals(code)) {
+            if (generateCode(secret, currentWindow + offset).equals(code)) {
+                if (!totpSecretCrypto.isEncrypted(storedSecret)) {
+                    user2FA.setSecretEncrypted(totpSecretCrypto.encrypt(secret));
+                    user2FARepository.save(user2FA);
+                }
                 return true;
             }
         }

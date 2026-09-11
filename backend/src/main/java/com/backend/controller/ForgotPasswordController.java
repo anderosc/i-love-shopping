@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.backend.service.auth.ForgotPassWordService;
 import com.backend.service.auth.ForgotPassWordService.OtpVerificationResult;
 import com.backend.service.auth.UserRegisterException;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import com.backend.utils.ChangePassword;
 
 @RestController
@@ -34,16 +35,18 @@ public class ForgotPasswordController {
     public ResponseEntity<?> verifyOtp(@PathVariable Integer otp, @PathVariable String email) {
         OtpVerificationResult result = forgotPassWordService.verifyOtp(otp, email);
 
-        if (result == OtpVerificationResult.INVALID) {
+        if (result.status() == OtpVerificationResult.Status.INVALID) {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", "Invalid One Time Password for email: " + email));
         }
-        if (result == OtpVerificationResult.EXPIRED) {
+        if (result.status() == OtpVerificationResult.Status.EXPIRED) {
             return ResponseEntity.status(HttpStatus.GONE)
                     .body(Map.of("error", "One Time password has expired!"));
         }
 
-        return ResponseEntity.ok(Map.of("message", "One time password verified"));
+        return ResponseEntity.ok(Map.of(
+            "message", "One time password verified",
+            "resetToken", result.resetToken()));
     }
 
     @PostMapping("/changepassword/{email}")
@@ -57,5 +60,10 @@ public class ForgotPasswordController {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", exception.getMessage()));
         }
+    }
+
+    @org.springframework.web.bind.annotation.ExceptionHandler(UsernameNotFoundException.class)
+    public ResponseEntity<Map<String, String>> handleUnknownResetEmail() {
+        return ResponseEntity.ok(Map.of("message", "If an account exists, a verification email has been sent."));
     }
 }

@@ -82,7 +82,6 @@ public class AuthService {
 
         User2FA user2FA = new User2FA();
         user2FA.setUser(user);
-        user2FA.setSecretEncrypted("temporary-secret");
         user2FA.setEnabled(false);
         user2FA.setCreatedAt(LocalDateTime.now());
 
@@ -137,7 +136,6 @@ public class AuthService {
 
         User2FA user2FA = new User2FA();
         user2FA.setUser(newUser);
-        user2FA.setSecretEncrypted("temporary-secret");
         user2FA.setEnabled(false);
         user2FA.setCreatedAt(LocalDateTime.now());
 

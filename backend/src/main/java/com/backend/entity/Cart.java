@@ -44,7 +44,7 @@ public class Cart {
     @Column(name = "guest_token_hash", length = 128)
     private String guestTokenHash;
 
-    @Column(nullable = false, length = 3, columnDefinition = "char(3) default 'EUR'")
+    @Column(nullable = false, length = 3)
     private String currency = "EUR";
 
     @Column(name = "expires_at")

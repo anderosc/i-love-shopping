@@ -22,6 +22,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -86,7 +87,21 @@ public class SecurityConfig {
                                 "/api/attributes/**",
                                 "/api/brands/**"
                         ).permitAll()
-                        .anyRequest().authenticated()
+                                .requestMatchers("/2fa/login/verify").authenticated()
+                                                .anyRequest().access((authentication, context) -> {
+                                                        org.springframework.security.core.Authentication currentAuthentication = authentication.get();
+                                                        if (currentAuthentication == null || !currentAuthentication.isAuthenticated()) {
+                                                                return new AuthorizationDecision(false);
+                                                        }
+
+                                                        Object principal = currentAuthentication.getPrincipal();
+                                                        if (principal instanceof org.springframework.security.oauth2.jwt.Jwt jwt
+                                                                        && Boolean.TRUE.equals(jwt.getClaim("twoFactorPending"))) {
+                                                                return new AuthorizationDecision(false);
+                                                        }
+
+                                                        return new AuthorizationDecision(true);
+                                                })
                 )
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(

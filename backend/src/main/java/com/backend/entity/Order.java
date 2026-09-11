@@ -39,7 +39,7 @@ public class Order {
     @Column(nullable = false, length = 30, columnDefinition = "varchar(30) default 'PLACED'")
     private String status = "PLACED";
 
-    @Column(nullable = false, length = 3, columnDefinition = "char(3) default 'EUR'")
+    @Column(nullable = false, length = 3)
     private String currency = "EUR";
 
     @Column(nullable = false, precision = 12, scale = 2)

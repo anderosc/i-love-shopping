@@ -3,6 +3,7 @@ import { apiUrl } from '../config/apiconfig'
 type ApiResponse = {
   message?: string
   error?: string
+  resetToken?: string
 }
 
 async function request(path: string, options: RequestInit): Promise<ApiResponse> {
@@ -39,10 +40,10 @@ export function verifyPasswordResetCode(email: string, code: number) {
   })
 }
 
-export function changePassword(email: string, password: string, repeatPassword: string) {
+export function changePassword(email: string, password: string, repeatPassword: string, resetToken: string) {
   return request(`/forgotpassword/changepassword/${encodeURIComponent(email)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password, repeatPassword }),
+    body: JSON.stringify({ password, repeatPassword, resetToken }),
   })
 }

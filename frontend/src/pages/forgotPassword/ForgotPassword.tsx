@@ -18,6 +18,7 @@ function ForgotPassword() {
     const [code, setCode] = useState('')
     const [password, setPassword] = useState('')
     const [repeatPassword, setRepeatPassword] = useState('')
+    const [resetToken, setResetToken] = useState('')
     const [message, setMessage] = useState('')
     const [error, setError] = useState('')
     const [loading, setLoading] = useState(false)
@@ -59,6 +60,10 @@ function ForgotPassword() {
         try {
             const data = await verifyPasswordResetCode(email, numericCode)
 
+            if (!data.resetToken) {
+                throw new Error('Password reset verification did not complete.')
+            }
+            setResetToken(data.resetToken)
             setMessage(data.message || 'Code verified. You can reset your password.')
             setStep('password')
         } catch (requestError) {
@@ -81,7 +86,7 @@ function ForgotPassword() {
         setLoading(true)
 
         try {
-            const data = await changePassword(email, password, repeatPassword)
+            const data = await changePassword(email, password, repeatPassword, resetToken)
 
             setMessage(data.message || 'Password has been changed.')
             setStep('complete')
