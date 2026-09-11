@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getBrands, getCategories, getProductImages, getProducts } from '../../api/catalogApi'
+import { mediaUrl } from '../../config/apiconfig'
 import { useCart } from '../../context/useCart'
 import type { Brand, Category, Product, ProductImage } from '../../types/catalog'
 import './ShopPage.css'
@@ -92,7 +93,7 @@ export default function ShopPage() {
       const imageMap: Record<string, string> = {}
       for (const img of imagesData) {
         if (img.primaryImage || !imageMap[img.productId]) {
-          imageMap[img.productId] = img.imageUrl
+          imageMap[img.productId] = mediaUrl(img.imageUrl) || ''
         }
       }
       setImages(imageMap)

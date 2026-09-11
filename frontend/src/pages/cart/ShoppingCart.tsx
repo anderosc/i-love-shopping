@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { mediaUrl } from '../../config/apiconfig'
 import { useCart } from '../../context/useCart'
 import './ShoppingCart.css'
 
@@ -31,7 +32,7 @@ export default function ShoppingCart() {
                 <li key={item.id} className="cart-item-row">
                   <Link to={`/shop/product/${item.productId}`} className="cart-item-thumb-wrap">
                     <img
-                      src={item.productImageUrl || `https://picsum.photos/seed/${item.productSlug}/200/200`}
+                      src={mediaUrl(item.productImageUrl) || `https://picsum.photos/seed/${item.productSlug}/200/200`}
                       alt={item.productName}
                       className="cart-item-thumb"
                       onError={(e) => {

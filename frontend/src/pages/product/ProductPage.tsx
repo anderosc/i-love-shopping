@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getCategories, getProductById, getProductBySlug, getProductImagesByProductId } from '../../api/catalogApi'
+import { mediaUrl } from '../../config/apiconfig'
 import { useCart } from '../../context/useCart'
 import type { Category, Product, ProductImage } from '../../types/catalog'
 import './ProductPage.css'
@@ -52,8 +53,8 @@ export default function ProductPage() {
         setImages(imagesData)
 
         const defaultImg =
-          imagesData.find((img) => img.primaryImage)?.imageUrl ||
-          imagesData[0]?.imageUrl ||
+          mediaUrl(imagesData.find((img) => img.primaryImage)?.imageUrl) ||
+          mediaUrl(imagesData[0]?.imageUrl) ||
           `https://picsum.photos/seed/${prod.slug}/600/600`
         setSelectedImage(defaultImg)
       } catch (err) {
@@ -155,7 +156,7 @@ export default function ProductPage() {
                         className={`product-thumb-btn ${selectedImage === img.imageUrl ? 'active' : ''}`}
                         onClick={() => setSelectedImage(img.imageUrl)}
                       >
-                        <img src={img.imageUrl} alt={img.altText || product.name} />
+                        <img src={mediaUrl(img.imageUrl)} alt={img.altText || product.name} />
                       </button>
                     ))}
                   </div>

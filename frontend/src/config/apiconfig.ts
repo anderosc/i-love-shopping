@@ -11,3 +11,8 @@ export const config = {
 export function apiUrl(path: string) {
   return `${config.backendUrl}${path.startsWith('/') ? path : `/${path}`}`
 }
+
+export function mediaUrl(url: string | null | undefined) {
+  if (!url) return undefined
+  return /^https?:\/\//i.test(url) ? url : apiUrl(url)
+}
