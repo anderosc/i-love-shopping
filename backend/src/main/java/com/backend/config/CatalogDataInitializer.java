@@ -1,6 +1,7 @@
 package com.backend.config;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,8 +44,13 @@ public class CatalogDataInitializer implements CommandLineRunner {
     public void run(String... args) {
         Map<String, Brand> brands = ensureBrands();
 
-        if (categoryRepository.count() > 0 || productRepository.count() > 0) {
+        if (categoryRepository.count() > 0 && productRepository.count() > 0) {
             synchronizeExistingProducts(brands);
+            return;
+        }
+
+        if (categoryRepository.count() > 0 && productRepository.count() == 0) {
+            seedProductsForExistingCategories(brands);
             return;
         }
 
@@ -87,6 +93,21 @@ public class CatalogDataInitializer implements CommandLineRunner {
                     product.setPrice(BigDecimal.valueOf(1999L + productNumber * 1250L, 2));
                     product.setRating(BigDecimal.valueOf(3.5 + (productNumber * 0.4)));
                     product.setStockQuantity(25);
+
+                    BigDecimal weightKg = BigDecimal.valueOf(0.45 + productNumber * 0.35).setScale(2, RoundingMode.HALF_UP);
+                    product.setWeightKg(weightKg);
+                    product.setWeightLb(weightKg.multiply(BigDecimal.valueOf(2.20462)).setScale(2, RoundingMode.HALF_UP));
+
+                    BigDecimal lengthCm = BigDecimal.valueOf(10 + productNumber * 4);
+                    BigDecimal widthCm = BigDecimal.valueOf(6 + productNumber * 2);
+                    BigDecimal heightCm = BigDecimal.valueOf(2 + productNumber);
+                    product.setLengthCm(lengthCm);
+                    product.setWidthCm(widthCm);
+                    product.setHeightCm(heightCm);
+                    product.setLengthIn(toInches(lengthCm));
+                    product.setWidthIn(toInches(widthCm));
+                    product.setHeightIn(toInches(heightCm));
+
                     product.setActive(true);
                     Product savedProduct = productRepository.save(product);
 
@@ -98,6 +119,61 @@ public class CatalogDataInitializer implements CommandLineRunner {
                     image.setPrimaryImage(true);
                     productImageRepository.save(image);
                 }
+            }
+        }
+    }
+
+    private void seedProductsForExistingCategories(Map<String, Brand> brands) {
+        List<Category> categories = categoryRepository.findAll();
+        for (Category category : categories) {
+            if (!categoryRepository.findByParentId(category.getId()).isEmpty()) {
+                continue;
+            }
+
+            for (int productNumber = 1; productNumber <= 3; productNumber++) {
+                Product product = new Product();
+                product.setCategory(category);
+                product.setName(category.getName() + " Product " + productNumber);
+                product.setSlug(slugify(category.getName()) + "-product-" + productNumber);
+                product.setSku(category.getName().toUpperCase().replace(' ', '_') + "-" + productNumber);
+                String brandName = brandNameFor(category.getName(), productNumber);
+
+                Brand brand = brands.get(brandName);
+                if (brand != null) {
+                    product.setBrand(brand.getName());
+                } else {
+                    product.setBrand("Generic");
+                }
+
+                product.setDescription("Sample high quality " + category.getName().toLowerCase() + " item.");
+                product.setPrice(BigDecimal.valueOf(1999L + productNumber * 1250L, 2));
+                product.setRating(BigDecimal.valueOf(3.5 + (productNumber * 0.4)));
+                product.setStockQuantity(25);
+
+                BigDecimal weightKg = BigDecimal.valueOf(0.45 + productNumber * 0.35).setScale(2, java.math.RoundingMode.HALF_UP);
+                product.setWeightKg(weightKg);
+                product.setWeightLb(weightKg.multiply(BigDecimal.valueOf(2.20462)).setScale(2, java.math.RoundingMode.HALF_UP));
+
+                BigDecimal lengthCm = BigDecimal.valueOf(10 + productNumber * 4);
+                BigDecimal widthCm = BigDecimal.valueOf(6 + productNumber * 2);
+                BigDecimal heightCm = BigDecimal.valueOf(2 + productNumber);
+                product.setLengthCm(lengthCm);
+                product.setWidthCm(widthCm);
+                product.setHeightCm(heightCm);
+                product.setLengthIn(toInches(lengthCm));
+                product.setWidthIn(toInches(widthCm));
+                product.setHeightIn(toInches(heightCm));
+                product.setActive(true);
+
+                Product savedProduct = productRepository.save(product);
+
+                ProductImage image = new ProductImage();
+                image.setProduct(savedProduct);
+                image.setImageUrl("https://picsum.photos/seed/" + product.getSlug() + "/600/600");
+                image.setAltText(product.getName());
+                image.setSortOrder(0);
+                image.setPrimaryImage(true);
+                productImageRepository.save(image);
             }
         }
     }
@@ -133,11 +209,26 @@ public class CatalogDataInitializer implements CommandLineRunner {
         });
     }
 
-    private String brandNameFor(String parentCategory, int productNumber) {
-        if (!parentCategory.equals("Electronics")) {
+    private String brandNameFor(String categoryName, int productNumber) {
+        if (categoryName == null) {
             return "Generic";
         }
+
+        String normalized = categoryName.trim();
+        boolean isElectronicsCategory = normalized.equalsIgnoreCase("Electronics")
+                || normalized.equalsIgnoreCase("Smartphones")
+                || normalized.equalsIgnoreCase("Laptops")
+                || normalized.equalsIgnoreCase("Audio and Headphones");
+
+        if (!isElectronicsCategory) {
+            return "Generic";
+        }
+
         return productNumber == 2 ? "Samsung" : "Apple";
+    }
+
+    private BigDecimal toInches(BigDecimal cmValue) {
+        return cmValue.divide(BigDecimal.valueOf(2.54), 2, RoundingMode.HALF_UP);
     }
 
     private String slugify(String value) {

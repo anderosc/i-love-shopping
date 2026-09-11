@@ -42,7 +42,8 @@ public class ForgotPassWordService {
 
     @Transactional
     public void sendVerificationEmail(String email) {
-        User user = userRepository.findByEmail(email).orElse(null);
+        String normalizedEmail = email == null ? null : email.trim().toLowerCase();
+        User user = userRepository.findByEmailIgnoreCase(normalizedEmail).orElse(null);
         if (user == null) {
             return;
         }
@@ -119,7 +120,8 @@ public class ForgotPassWordService {
     }
 
     private User findUser(String email) {
-        return userRepository.findByEmail(email)
+        String normalizedEmail = email == null ? null : email.trim().toLowerCase();
+        return userRepository.findByEmailIgnoreCase(normalizedEmail)
                 .orElseThrow(() -> new UsernameNotFoundException("Please provide an valid email!"));
     }
 

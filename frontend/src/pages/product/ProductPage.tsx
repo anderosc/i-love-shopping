@@ -236,14 +236,15 @@ export default function ProductPage() {
                   <span className="spec-label">SKU</span>
                   <span className="spec-value">{product.sku}</span>
                 </div>
-                {product.weightKg !== null && product.weightKg !== undefined && (
+                {(product.weightKg !== null && product.weightKg !== undefined) ||
+                (product.weightLb !== null && product.weightLb !== undefined) ? (
                   <div className="spec-item">
                     <span className="spec-label">Weight</span>
                     <span className="spec-value">
-                      {product.weightKg} kg / {(product.weightKg * 2.20462).toFixed(2)} lbs
+                      {(product.weightKg ?? product.weightLb ?? 0)} kg / {(product.weightLb ?? (product.weightKg ? product.weightKg * 2.20462 : 0)).toFixed(2)} lbs
                     </span>
                   </div>
-                )}
+                ) : null}
                 {(product.lengthCm || product.widthCm || product.heightCm) && (
                   <div className="spec-item">
                     <span className="spec-label">Dimensions (Metric)</span>

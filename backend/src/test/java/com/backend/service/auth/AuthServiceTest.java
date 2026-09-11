@@ -59,7 +59,7 @@ class AuthServiceTest {
     void registersValidUserWithEncodedPassword() {
         UserRegisterRequestDto request = request("shopper@example.com", "SecurePass1", "captcha-token");
         when(captchaService.verifyCaptcha("captcha-token")).thenReturn(true);
-        when(userRepository.findByEmail("shopper@example.com")).thenReturn(Optional.empty());
+        when(userRepository.findByEmailIgnoreCase("shopper@example.com")).thenReturn(Optional.empty());
         when(roleRepository.findByName("ROLE_USER")).thenReturn(Optional.of(new UserRole()));
         when(userRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -67,6 +67,21 @@ class AuthServiceTest {
 
         assertEquals("shopper@example.com", response.getEmail());
         verify(userRepository).save(any());
+    }
+
+    @Test
+    void initializesUser2faSecretWhenRegisteringUser() {
+        UserRegisterRequestDto request = request("newuser@example.com", "SecurePass1", "captcha-token");
+        when(captchaService.verifyCaptcha("captcha-token")).thenReturn(true);
+        when(userRepository.findByEmailIgnoreCase("newuser@example.com")).thenReturn(Optional.empty());
+        when(roleRepository.findByName("ROLE_USER")).thenReturn(Optional.of(new UserRole()));
+        when(userRepository.save(any())).thenAnswer(invocation -> {
+            var user = invocation.getArgument(0, com.backend.entity.User.class);
+            assertEquals("", user.getUser2FA().getSecretEncrypted());
+            return user;
+        });
+
+        authService.register(request);
     }
 
     private UserRegisterRequestDto request(String email, String password, String captchaToken) {

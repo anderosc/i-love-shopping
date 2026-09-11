@@ -5,6 +5,7 @@ import com.backend.entity.User;
 import com.backend.entity.User2FA;
 
 import java.time.LocalDateTime;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -46,7 +47,9 @@ public class AuthService {
             throw new UserRegisterException("CAPTCHA verification failed. Please try again.");
         }
 
-        if(!registerRequestDto.getEmail().matches("^[\\w-\\.]+@([\\w-]+\\.)+[\\w-]{2,4}$")){
+        String normalizedEmail = normalizeEmail(registerRequestDto.getEmail());
+
+        if (normalizedEmail == null || !normalizedEmail.matches("^[\\w-\\.]+@([\\w-]+\\.)+[\\w-]{2,4}$")) {
             throw new UserRegisterException("Invalid email format. Please use a valid email address, e.g. name@example.com.");
         }
         if (!Objects.equals(registerRequestDto.getPassword(), registerRequestDto.getRepeatedPassword())) {
@@ -59,14 +62,14 @@ public class AuthService {
             throw new UserRegisterException("Password must contain at least one uppercase letter, one lowercase letter and one number.");
         }
 
-        if (userRepository.findByEmail(registerRequestDto.getEmail()).isPresent()) {
+        if (userRepository.findByEmailIgnoreCase(normalizedEmail).isPresent()) {
             throw new UserRegisterException(
                     "An account with this email already exists. Please use a different email or log in.");
         }
 
 
         User user = new User();
-        user.setEmail(registerRequestDto.getEmail());
+        user.setEmail(normalizedEmail);
         
 
         String encodedPassword = passwordEncoder.encode(registerRequestDto.getPassword());
@@ -82,6 +85,7 @@ public class AuthService {
 
         User2FA user2FA = new User2FA();
         user2FA.setUser(user);
+        user2FA.setSecretEncrypted("");
         user2FA.setEnabled(false);
         user2FA.setCreatedAt(LocalDateTime.now());
 
@@ -106,15 +110,15 @@ public class AuthService {
         String providerSubject = oidcUser.getSubject();
         String firstName = oidcUser.getClaimAsString("given_name");
         String lastName = oidcUser.getClaimAsString("family_name");
-        String resolvedEmail = oidcUser.getEmail();
+        String resolvedEmail = normalizeEmail(oidcUser.getEmail());
 
         if (resolvedEmail == null || resolvedEmail.isBlank()) {
-            resolvedEmail = oidcUser.getClaimAsString("email");
+            resolvedEmail = normalizeEmail(oidcUser.getClaimAsString("email"));
         }
 
         Optional<User> existingUser = userRepository.findByProviderAndProviderSubject(provider, providerSubject);
         if (existingUser.isEmpty()) {
-            existingUser = userRepository.findByEmail(resolvedEmail);
+            existingUser = userRepository.findByEmailIgnoreCase(resolvedEmail);
         }
         
         if(existingUser.isPresent()) {
@@ -136,6 +140,7 @@ public class AuthService {
 
         User2FA user2FA = new User2FA();
         user2FA.setUser(newUser);
+        user2FA.setSecretEncrypted("");
         user2FA.setEnabled(false);
         user2FA.setCreatedAt(LocalDateTime.now());
 
@@ -148,6 +153,13 @@ public class AuthService {
     public Optional<User> findByProviderAndSubject(String provider, String subject){
         return userRepository.findByProviderAndProviderSubject(provider, subject);
 
+    }
+
+    private String normalizeEmail(String email) {
+        if (email == null) {
+            return null;
+        }
+        return email.trim().toLowerCase(Locale.ROOT);
     }
 
 }

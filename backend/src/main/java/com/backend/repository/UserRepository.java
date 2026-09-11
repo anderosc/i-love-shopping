@@ -14,7 +14,12 @@ import jakarta.transaction.Transactional;
 public interface UserRepository extends JpaRepository<User, Long> {
         
         @EntityGraph(attributePaths = "roles")
+        @Query("select u from User u where lower(trim(u.email)) = lower(trim(:email))")
         Optional<User> findByEmail(String email);
+
+        @EntityGraph(attributePaths = "roles")
+        @Query("select u from User u where lower(trim(u.email)) = lower(trim(:email))")
+        Optional<User> findByEmailIgnoreCase(String email);
         
         Optional<User> findByProviderAndProviderSubject(String provider, String providerSubject);
 

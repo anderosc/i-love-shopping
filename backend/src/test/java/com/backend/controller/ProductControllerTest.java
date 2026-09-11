@@ -11,6 +11,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import com.backend.dto.ProductResponse;
+import com.backend.entity.Category;
+import com.backend.entity.Product;
 import com.backend.service.ProductService;
 
 class ProductControllerTest {
@@ -29,5 +31,20 @@ class ProductControllerTest {
         assertEquals(expected, result);
         verify(productService).search("laptop", 4L, "acme", BigDecimal.TEN, BigDecimal.valueOf(1000),
                 true, "price", "asc");
+    }
+
+    @Test
+    void mapsMetricAndImperialWeightFieldsInProductResponse() {
+        Product product = new Product();
+        Category category = new Category();
+        category.setId(1L);
+        product.setCategory(category);
+        product.setWeightKg(new BigDecimal("2.5"));
+        product.setWeightLb(new BigDecimal("5.51"));
+
+        ProductResponse response = ProductResponse.from(product);
+
+        assertEquals(new BigDecimal("2.5"), response.weightKg());
+        assertEquals(new BigDecimal("5.51"), response.weightLb());
     }
 }

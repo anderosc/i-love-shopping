@@ -6,6 +6,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.Locale;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -38,7 +39,8 @@ public class RefreshTokenService {
 
     @Transactional
     public IssuedRefreshToken issue(Authentication authentication) {
-        User user = userRepository.findByEmail(authentication.getName()).orElseThrow();
+        String normalizedEmail = authentication.getName() == null ? null : authentication.getName().trim().toLowerCase(Locale.ROOT);
+        User user = userRepository.findByEmailIgnoreCase(normalizedEmail).orElseThrow();
         return issue(user, UUID.randomUUID());
     }
 

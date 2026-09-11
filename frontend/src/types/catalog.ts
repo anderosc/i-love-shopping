@@ -32,6 +32,7 @@ export interface Product {
   rating?: number | null
   stockQuantity: number
   weightKg?: number | null
+  weightLb?: number | null
   lengthCm?: number | null
   widthCm?: number | null
   heightCm?: number | null

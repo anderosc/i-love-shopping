@@ -165,6 +165,7 @@ public class ProductService {
         product.setRating(request.rating() == null ? BigDecimal.ZERO : request.rating());
         product.setStockQuantity(request.stockQuantity() == null ? 0 : request.stockQuantity());
         product.setWeightKg(request.weightKg());
+        product.setWeightLb(request.weightLb());
         product.setLengthCm(request.lengthCm());
         product.setWidthCm(request.widthCm());
         product.setHeightCm(request.heightCm());
