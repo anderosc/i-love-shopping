@@ -8,7 +8,11 @@ declare global {
 }
 
 export async function executeRecaptcha(action = 'register'): Promise<string | null> {
-  const siteKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY || '6Lfo-K4tAAAAAF8KiJlW4TyVnsy5cKp87kiIhbzE'
+  const siteKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY
+  if (!siteKey) {
+    console.warn('VITE_RECAPTCHA_SITE_KEY is not configured')
+    return null
+  }
 
   return new Promise((resolve) => {
     if (!window.grecaptcha) {

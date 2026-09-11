@@ -28,8 +28,7 @@ public class CaptchaService {
 
     public boolean verifyCaptcha(String captchaToken) {
         if (secretKey == null || secretKey.isBlank() || secretKey.equals("your_recaptcha_secret_key_here")) {
-            log.warn("reCAPTCHA secret key is not configured. Skipping verification.");
-            return true;
+            throw new IllegalStateException("reCAPTCHA secret key is not configured. Refusing to process registration.");
         }
 
         if (captchaToken == null || captchaToken.isBlank()) {

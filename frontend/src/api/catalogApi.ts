@@ -1,10 +1,18 @@
 import { apiUrl } from '../config/apiconfig'
-import type { Category, Product, ProductImage } from '../types/catalog'
+import type { Brand, Category, Product, ProductImage } from '../types/catalog'
 
 export async function getCategories(): Promise<Category[]> {
   const response = await fetch(apiUrl('/api/categories'))
   if (!response.ok) {
     throw new Error(`Failed to load categories (${response.status})`)
+  }
+  return response.json()
+}
+
+export async function getBrands(): Promise<Brand[]> {
+  const response = await fetch(apiUrl('/api/brands'))
+  if (!response.ok) {
+    throw new Error(`Failed to load brands (${response.status})`)
   }
   return response.json()
 }

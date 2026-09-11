@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getCategories, getProductImages, getProducts } from '../../api/catalogApi'
+import { getBrands, getCategories, getProductImages, getProducts } from '../../api/catalogApi'
 import { useCart } from '../../context/useCart'
-import type { Category, Product, ProductImage } from '../../types/catalog'
+import type { Brand, Category, Product, ProductImage } from '../../types/catalog'
 import './ShopPage.css'
 
 export default function ShopPage() {
   const { addItem } = useCart()
   const [categories, setCategories] = useState<Category[]>([])
+  const [brands, setBrands] = useState<Brand[]>([])
   const [products, setProducts] = useState<Product[]>([])
   const [images, setImages] = useState<Record<string, string>>({})
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null)
@@ -68,8 +69,9 @@ export default function ShopPage() {
         sortDir = 'desc'
       }
 
-      const [categoriesData, productsData, imagesData] = await Promise.all([
+      const [categoriesData, brandsData, productsData, imagesData] = await Promise.all([
         getCategories(),
+        getBrands(),
         getProducts({
           query: searchQuery || undefined,
           categoryId: selectedCategoryId || undefined,
@@ -84,6 +86,7 @@ export default function ShopPage() {
       ])
 
       setCategories(categoriesData)
+      setBrands(brandsData)
       setProducts(productsData)
 
       const imageMap: Record<string, string> = {}
@@ -245,9 +248,11 @@ export default function ShopPage() {
                 className="filter-select"
               >
                 <option value="">All Brands</option>
-                <option value="Apple">Apple</option>
-                <option value="Samsung">Samsung</option>
-                <option value="Generic">Generic</option>
+                {brands.map((brand) => (
+                  <option key={brand.id} value={brand.name}>
+                    {brand.name}
+                  </option>
+                ))}
               </select>
             </div>
 

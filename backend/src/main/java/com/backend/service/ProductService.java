@@ -26,10 +26,15 @@ import jakarta.persistence.criteria.Expression;
 public class ProductService {
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
+    private final ProductValidationService productValidationService;
 
-    public ProductService(ProductRepository productRepository, CategoryRepository categoryRepository) {
+    public ProductService(
+            ProductRepository productRepository,
+            CategoryRepository categoryRepository,
+            ProductValidationService productValidationService) {
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
+        this.productValidationService = productValidationService;
     }
 
     @Transactional(readOnly = true)
@@ -146,6 +151,7 @@ public class ProductService {
 
     @Transactional
     public ProductResponse create(ProductRequest request) {
+        productValidationService.validate(request);
         Product product = new Product();
         product.setCategory(categoryRepository.findById(request.categoryId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Category not found.")));

@@ -62,6 +62,10 @@ A modern, secure, full-stack Business-to-Consumer (B2C) e-commerce platform buil
 
 ## Entity Relationship Diagram (ERD)
 
+> **Note on `PRODUCTS.brand_id` / `BRANDS`:** the `brands` table and `Brand` entity exist and are managed through their own CRUD endpoints, but no foreign key or JPA relationship ties `products.brand_id` to `brands.id` (the types don't even match: UUID vs bigint). Brand is stored on `PRODUCTS` only as the free-text `brand` column. The diagram below keeps `BRANDS` disconnected to reflect this — it is not wired up.
+>
+> **Note on `ATTRIBUTES` / `ATTRIBUTE_OPTIONS`:** the dynamic attribute system defines attributes and their options, but there is no join entity linking them to `PRODUCTS` yet, so they are drawn disconnected from the rest of the schema as well.
+
 ```mermaid
 erDiagram
     USERS ||--o{ USER_ROLES : has
@@ -70,10 +74,18 @@ erDiagram
     USERS ||--o{ USER_2FA_RECOVERY_CODES : owns
     USERS ||--o{ REFRESH_TOKENS : owns
     USERS ||--o{ PASSWORD_RESET_TOKENS : requests
+    USERS ||--o{ ADDRESSES : owns
+    USERS ||--o| CARTS : owns
+    USERS ||--o{ ORDERS : places
 
     CATEGORIES ||--o{ CATEGORIES : "parent / subcategories"
     CATEGORIES ||--o{ PRODUCTS : categorizes
     PRODUCTS ||--o{ PRODUCT_IMAGES : contains
+    PRODUCTS ||--o{ CART_ITEMS : "added to"
+    PRODUCTS ||--o{ ORDER_ITEMS : "ordered as"
+    CARTS ||--o{ CART_ITEMS : contains
+    ORDERS ||--o{ ORDER_ITEMS : contains
+
     ATTRIBUTES ||--o{ ATTRIBUTE_OPTIONS : provides
 
     USERS {
@@ -146,14 +158,14 @@ erDiagram
     PRODUCTS {
         bigint id PK
         bigint category_id FK
-        uuid brand_id
+        uuid brand_id "unused, no FK to BRANDS"
         varchar name
         varchar slug UK
         varchar sku UK
         text description
         decimal price
         decimal rating
-        varchar brand
+        varchar brand "free-text brand name"
         integer stock_quantity
         decimal weight_kg
         decimal length_cm
@@ -195,6 +207,79 @@ erDiagram
         varchar value
         varchar slug
         integer sort_order
+    }
+
+    BRANDS {
+        bigint id PK
+        varchar name UK
+        varchar slug UK
+        text description
+        text logo_url
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    CARTS {
+        bigint id PK
+        bigint user_id FK
+        varchar guest_token_hash UK
+        char currency
+        timestamp expires_at
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    CART_ITEMS {
+        bigint id PK
+        bigint cart_id FK
+        bigint product_id FK
+        integer quantity
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    ORDERS {
+        bigint id PK
+        bigint user_id FK
+        varchar status
+        char currency
+        decimal total
+        varchar contact_email
+        varchar contact_phone
+        varchar shipping_first_name
+        varchar shipping_last_name
+        varchar shipping_address_line_1
+        varchar shipping_city
+        varchar shipping_postal_code
+        varchar shipping_country_code
+        varchar payment_method
+        varchar payment_reference
+        timestamp created_at
+    }
+
+    ORDER_ITEMS {
+        bigint id PK
+        bigint order_id FK
+        bigint product_id FK
+        varchar product_name
+        decimal unit_price
+        integer quantity
+        decimal line_total
+    }
+
+    ADDRESSES {
+        bigint id PK
+        bigint user_id FK
+        varchar first_name
+        varchar last_name
+        varchar address_line_1
+        varchar city
+        varchar postal_code
+        varchar country_code
+        boolean is_default_shipping
+        boolean is_default_billing
+        timestamp created_at
+        timestamp updated_at
     }
 ```
 
