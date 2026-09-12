@@ -39,6 +39,8 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
 import com.backend.service.CustomUserDetailsService;
 import com.backend.service.auth.CustomOidcUserService;
+import com.backend.service.auth.RefreshTokenCookieService;
+import com.backend.service.auth.RefreshTokenService;
 import com.backend.repository.RevokedAccessTokenRepository;
 
 @Configuration
@@ -62,7 +64,10 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(
             HttpSecurity httpSecurity,
             JwtAuthenticationConverter jwtAuthenticationConverter, 
-            CustomOidcUserService customOidcUserService) {
+            CustomOidcUserService customOidcUserService,
+            RefreshTokenService refreshTokenService,
+            RefreshTokenCookieService refreshTokenCookieService,
+            @Value("${app.frontend-url}") String frontendUrl) {
 
         httpSecurity.cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(csrf -> csrf.disable())
@@ -112,8 +117,13 @@ public class SecurityConfig {
                         oauth.userInfoEndpoint(userInfo -> 
                                 userInfo.oidcUserService(customOidcUserService))
                                 .failureHandler(new SimpleUrlAuthenticationFailureHandler(
-                                        "http://localhost:5173/login?oauthError=google"))
-                                .defaultSuccessUrl("http://localhost:5173/?auth=google", true)
+                                        frontendUrl + "/login?oauthError=google"))
+                                .successHandler((request, response, authentication) -> {
+                                    refreshTokenCookieService.add(
+                                            response,
+                                            refreshTokenService.issue(authentication).rawToken());
+                                    response.sendRedirect(frontendUrl + "/?auth=google");
+                                })
                 )
                 .oauth2ResourceServer(oauth2 ->
                         oauth2.jwt(jwt ->

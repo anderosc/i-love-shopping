@@ -10,14 +10,8 @@ type AuthProviderProps = {
 
 export function AuthProvider({ children }: AuthProviderProps) {
   const [token, setToken] = useState('')
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    const isGoogleLogin = new URLSearchParams(window.location.search).get('auth') === 'google'
-
-    return isGoogleLogin
-  })
-  const [authReady, setAuthReady] = useState(() =>
-    new URLSearchParams(window.location.search).get('auth') === 'google',
-  )
+  const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const [authReady, setAuthReady] = useState(false)
   const [userName, setUserName] = useState('')
   const [userError, setUserError] = useState('')
   const [checkingUser, setCheckingUser] = useState(false)
@@ -32,24 +26,22 @@ export function AuthProvider({ children }: AuthProviderProps) {
   useEffect(() => {
     const isGoogleLogin = new URLSearchParams(window.location.search).get('auth') === 'google'
 
-    if (isGoogleLogin) {
-      window.history.replaceState({}, document.title, '/')
-      setAuthReady(true)
-      return
-    }
-
     refreshAccessToken()
       .then((data) => {
-        if (data.token) {
-          setToken(data.token)
-          setIsAuthenticated(true)
+        if (!data.token) {
+          throw new Error('Refresh did not return an access token.')
         }
+        setToken(data.token)
+        setIsAuthenticated(true)
       })
       .catch(() => {
         setToken('')
         setIsAuthenticated(false)
       })
       .finally(() => {
+        if (isGoogleLogin) {
+          window.history.replaceState({}, document.title, '/')
+        }
         setAuthReady(true)
       })
   }, [])

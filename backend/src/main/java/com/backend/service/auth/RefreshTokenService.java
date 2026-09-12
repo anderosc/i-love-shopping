@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,7 +40,10 @@ public class RefreshTokenService {
 
     @Transactional
     public IssuedRefreshToken issue(Authentication authentication) {
-        String normalizedEmail = authentication.getName() == null ? null : authentication.getName().trim().toLowerCase(Locale.ROOT);
+        String email = authentication.getPrincipal() instanceof OidcUser oidcUser
+                ? oidcUser.getEmail()
+                : authentication.getName();
+        String normalizedEmail = email == null ? null : email.trim().toLowerCase(Locale.ROOT);
         User user = userRepository.findByEmailIgnoreCase(normalizedEmail).orElseThrow();
         return issue(user, UUID.randomUUID());
     }
