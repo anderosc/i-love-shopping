@@ -2,7 +2,9 @@ package com.backend.service;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -31,6 +33,8 @@ import com.backend.repository.ProductRepository;
 public class OrderService {
     private static final Set<String> PAYMENT_METHODS = Set.of("card", "paypal", "cod");
     private static final String DEFAULT_CURRENCY = "EUR";
+    private static final Pattern POSTAL_CODE_PATTERN = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9 -]{1,11}$");
+    private static final Pattern PHONE_NUMBER_PATTERN = Pattern.compile("^\\+[1-9]\\d{7,14}$");
 
     private final CartRepository cartRepository;
     private final CartItemRepository cartItemRepository;
@@ -38,6 +42,7 @@ public class OrderService {
     private final AddressRepository addressRepository;
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
+    private final CountryPhoneService countryPhoneService;
 
     public OrderService(
             CartRepository cartRepository,
@@ -45,13 +50,15 @@ public class OrderService {
             ProductRepository productRepository,
             AddressRepository addressRepository,
             OrderRepository orderRepository,
-            OrderItemRepository orderItemRepository) {
+            OrderItemRepository orderItemRepository,
+            CountryPhoneService countryPhoneService) {
         this.cartRepository = cartRepository;
         this.cartItemRepository = cartItemRepository;
         this.productRepository = productRepository;
         this.addressRepository = addressRepository;
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
+        this.countryPhoneService = countryPhoneService;
     }
 
     @Transactional
@@ -80,7 +87,7 @@ public class OrderService {
         order.setUser(user);
         order.setCurrency(DEFAULT_CURRENCY);
         order.setContactEmail(request.contactEmail());
-        order.setContactPhone(request.contactPhone());
+        order.setContactPhone(normalizeRequiredPhone(request.contactPhone()));
         applyShippingAddress(order, user, request);
         applyPayment(order, request);
 
@@ -134,7 +141,8 @@ public class OrderService {
             order.setShippingState(address.getState());
             order.setShippingPostalCode(address.getPostalCode());
             order.setShippingCountryCode(address.getCountryCode());
-            order.setShippingPhone(address.getPhone());
+            validateShippingDetails(address.getPostalCode(), address.getCountryCode());
+            order.setShippingPhone(null);
             return;
         }
 
@@ -151,12 +159,7 @@ public class OrderService {
         if (isBlank(shipping.city())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "City is required.");
         }
-        if (isBlank(shipping.postalCode())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Postal code is required.");
-        }
-        if (isBlank(shipping.countryCode()) || shipping.countryCode().length() != 2) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A valid 2-letter country code is required.");
-        }
+        validateShippingDetails(shipping.postalCode(), shipping.countryCode());
 
         order.setShippingFirstName(shipping.firstName());
         order.setShippingLastName(shipping.lastName());
@@ -165,9 +168,9 @@ public class OrderService {
         order.setShippingAddressLine2(shipping.addressLine2());
         order.setShippingCity(shipping.city());
         order.setShippingState(shipping.state());
-        order.setShippingPostalCode(shipping.postalCode());
-        order.setShippingCountryCode(shipping.countryCode());
-        order.setShippingPhone(shipping.phone());
+        order.setShippingPostalCode(shipping.postalCode().trim());
+        order.setShippingCountryCode(shipping.countryCode().trim().toUpperCase(Locale.ROOT));
+        order.setShippingPhone(null);
     }
 
     private void applyPayment(Order order, CheckoutRequest request) {
@@ -192,6 +195,35 @@ public class OrderService {
 
     private boolean isBlank(String value) {
         return value == null || value.isBlank();
+    }
+
+    private void validateShippingDetails(String postalCode, String countryCode) {
+        if (isBlank(postalCode) || !POSTAL_CODE_PATTERN.matcher(postalCode.trim()).matches()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a valid postal code.");
+        }
+        if (isBlank(countryCode) || !countryPhoneService.isSupportedCountry(countryCode)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select a valid country.");
+        }
+    }
+
+    private String normalizeOptionalPhone(String phone, String fieldName) {
+        if (isBlank(phone)) {
+            return null;
+        }
+        String normalizedPhone = phone.replaceAll("[\\s().-]", "");
+        if (!PHONE_NUMBER_PATTERN.matcher(normalizedPhone).matches()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    fieldName + " must be a valid international phone number.");
+        }
+        return normalizedPhone;
+    }
+
+    private String normalizeRequiredPhone(String phone) {
+        if (isBlank(phone)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Contact phone is required.");
+        }
+        return normalizeOptionalPhone(phone, "Contact phone");
     }
 
     private OrderResponse toResponse(Order order) {

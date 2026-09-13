@@ -6,8 +6,10 @@ import Input from '../../components/input/Input'
 import { useAuth } from '../../context/useAuth'
 import { useCart } from '../../context/useCart'
 import { getAddresses } from '../../api/addressApi'
+import { getCountries } from '../../api/countryApi'
 import { getUserProfile } from '../../api/userApi'
 import { placeOrder } from '../../api/orderApi'
+import type { CountryPhone } from '../../api/countryApi'
 import type { Address } from '../../types/address'
 import type { CheckoutAddressInput, Order, PaymentMethod } from '../../types/order'
 import './Checkout.css'
@@ -34,6 +36,8 @@ export default function Checkout() {
   const [loadingAddresses, setLoadingAddresses] = useState(true)
   const [selectedAddressId, setSelectedAddressId] = useState<number | 'new'>('new')
   const [shippingAddress, setShippingAddress] = useState<CheckoutAddressInput>(emptyShippingAddress)
+  const [countries, setCountries] = useState<CountryPhone[]>([])
+  const [phoneCountryCode, setPhoneCountryCode] = useState('')
 
   const [contactEmail, setContactEmail] = useState('')
   const [contactPhone, setContactPhone] = useState('')
@@ -64,21 +68,77 @@ export default function Checkout() {
       .finally(() => setLoadingAddresses(false))
   }, [token])
 
+  useEffect(() => {
+    const setCountry = (countryCode: string, replaceCurrent = false) => {
+      setShippingAddress((current) =>
+        current.countryCode && !replaceCurrent ? current : { ...current, countryCode: countryCode.toUpperCase() },
+      )
+      setPhoneCountryCode((current) => (current && !replaceCurrent ? current : countryCode.toUpperCase()))
+    }
+    const setLocaleCountry = () => {
+      const localeCountry = navigator.language.split('-')[1]
+      if (localeCountry) {
+        setCountry(localeCountry)
+      }
+    }
+
+    getCountries()
+      .then((data) => {
+        setCountries(data)
+        if (!navigator.geolocation) {
+          setLocaleCountry()
+          return
+        }
+        navigator.geolocation.getCurrentPosition(
+          async ({ coords }) => {
+            try {
+              const response = await fetch(
+                `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${coords.latitude}&longitude=${coords.longitude}&localityLanguage=en`,
+              )
+              const location = (await response.json()) as { countryCode?: string }
+              const countryCode = location.countryCode?.toUpperCase()
+              if (countryCode && data.some((country) => country.code === countryCode)) {
+                setCountry(countryCode, true)
+                return
+              }
+            } catch {
+              // Browser locale remains a non-location fallback when reverse geocoding is unavailable.
+            }
+            setLocaleCountry()
+          },
+          setLocaleCountry,
+          { maximumAge: 3_600_000, timeout: 5_000 },
+        )
+      })
+      .catch(() => {})
+  }, [])
+
   const updateShippingField = (field: keyof CheckoutAddressInput, value: string) => {
     setShippingAddress((current) => ({ ...current, [field]: value }))
   }
 
+  const selectedPhoneCountry = countries.find((country) => country.code === phoneCountryCode)
+  const phoneNumber = (value: string) =>
+    value && selectedPhoneCountry ? `+${selectedPhoneCountry.dialCode.replace(/\D/g, '')}${value}` : value || undefined
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (!event.currentTarget.checkValidity()) {
+      event.currentTarget.reportValidity()
+      return
+    }
     setSubmitting(true)
     setError('')
 
     try {
       const placedOrder = await placeOrder(token, {
         contactEmail,
-        contactPhone: contactPhone || undefined,
+        contactPhone: phoneNumber(contactPhone),
         addressId: selectedAddressId === 'new' ? undefined : selectedAddressId,
-        shippingAddress: selectedAddressId === 'new' ? shippingAddress : undefined,
+        shippingAddress:
+          selectedAddressId === 'new'
+            ? { ...shippingAddress, phone: undefined }
+            : undefined,
         paymentMethod,
         cardNumber: paymentMethod === 'card' ? cardNumber : undefined,
         cardExpiry: paymentMethod === 'card' ? cardExpiry : undefined,
@@ -169,13 +229,35 @@ export default function Checkout() {
                 value={contactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
               />
-              <Input
-                label="Phone (optional)"
-                id="contact-phone"
-                type="tel"
-                value={contactPhone}
-                onChange={(e) => setContactPhone(e.target.value)}
-              />
+              <div className="checkout-phone-fields">
+                <label className="form-field" htmlFor="contact-phone-code">
+                  Calling code
+                  <select
+                    id="contact-phone-code"
+                    required
+                    value={phoneCountryCode}
+                    onChange={(e) => setPhoneCountryCode(e.target.value)}
+                  >
+                    <option value="">Select code</option>
+                    {countries.map((country) => (
+                      <option key={country.code} value={country.code}>
+                        {country.dialCode} {country.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <Input
+                  label="Phone number"
+                  id="contact-phone"
+                  type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]{4,14}"
+                  title="Enter 4 to 14 digits."
+                  required
+                  value={contactPhone}
+                  onChange={(e) => setContactPhone(e.target.value.replace(/\D/g, ''))}
+                />
+              </div>
             </div>
           </section>
 
@@ -262,24 +344,27 @@ export default function Checkout() {
                   label="Postal code"
                   id="shipping-postal-code"
                   required
+                  pattern="[A-Za-z0-9][A-Za-z0-9 -]{1,11}"
+                  title="Use 2 to 12 letters, numbers, spaces, or hyphens."
                   value={shippingAddress.postalCode}
                   onChange={(e) => updateShippingField('postalCode', e.target.value)}
                 />
-                <Input
-                  label="Country code (e.g. US)"
-                  id="shipping-country-code"
-                  required
-                  maxLength={2}
-                  value={shippingAddress.countryCode}
-                  onChange={(e) => updateShippingField('countryCode', e.target.value.toUpperCase())}
-                />
-                <Input
-                  label="Phone (optional)"
-                  id="shipping-phone"
-                  type="tel"
-                  value={shippingAddress.phone}
-                  onChange={(e) => updateShippingField('phone', e.target.value)}
-                />
+                <label className="form-field" htmlFor="shipping-country-code">
+                  Country
+                  <select
+                    id="shipping-country-code"
+                    required
+                    value={shippingAddress.countryCode}
+                    onChange={(e) => updateShippingField('countryCode', e.target.value)}
+                  >
+                    <option value="">Select country</option>
+                    {countries.map((country) => (
+                      <option key={country.code} value={country.code}>
+                        {country.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
             )}
           </section>

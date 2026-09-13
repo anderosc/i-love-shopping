@@ -47,7 +47,8 @@
   color: #374151;
 }
 
-.checkout-section .form-field input {
+.checkout-section .form-field input,
+.checkout-section .form-field select {
   border: 1px solid #d1d5db;
   border-radius: 8px;
   padding: 10px 12px;
@@ -58,7 +59,8 @@
   box-sizing: border-box;
 }
 
-.checkout-section .form-field input:focus {
+.checkout-section .form-field input:focus,
+.checkout-section .form-field select:focus {
   outline: 2px solid #a78bfa;
   border-color: #a78bfa;
 }
@@ -70,6 +72,12 @@
   gap: 16px 20px;
   align-items: start;
   margin-top: 4px;
+}
+
+.checkout-phone-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 20px;
 }
 
 .checkout-address-list {
@@ -210,7 +218,8 @@
   }
 
   .checkout-field-row,
-  .checkout-field-grid {
+  .checkout-field-grid,
+  .checkout-phone-fields {
     grid-template-columns: 1fr;
   }
 

@@ -82,7 +82,8 @@ public class SecurityConfig {
                                 "/login/oauth2/code/**",
                                 "/error",
                                 "/forgotpassword/**",
-                                "/api/cart/**"
+                                "/api/cart/**",
+                                "/api/countries"
                         ).permitAll()
                         .requestMatchers(
                                 org.springframework.http.HttpMethod.GET,
