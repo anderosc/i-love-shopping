@@ -426,6 +426,7 @@ MAIL_PROVIDER=your_email@gmail.com
 MAIL_PASSWORD=your_app_password
 
 RECAPTCHA_SECRET_KEY=your_recaptcha_v3_secret_key
+STRIPE_SECRET_KEY=sk_test_your_stripe_secret_key
 ```
 
 Run the backend:
@@ -481,6 +482,9 @@ The application will be accessible at `http://localhost:5173`.
 - `GET /api/attributes` – List all attributes
 - `POST /api/attributes` – Create dynamic attribute *(Admin)*
 - `POST /api/attributes/{id}/options` – Add option to select attribute *(Admin)*
+
+### Payments (`/api/payments`)
+- `POST /api/payments/intent` – Create a Stripe Payment Intent for the authenticated user's cart
 
 ---
 

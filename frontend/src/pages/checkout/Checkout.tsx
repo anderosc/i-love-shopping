@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js'
+import { loadStripe } from '@stripe/stripe-js'
 import Button from '../../components/button/Button'
 import Input from '../../components/input/Input'
 import { useAuth } from '../../context/useAuth'
@@ -8,7 +10,7 @@ import { useCart } from '../../context/useCart'
 import { getAddresses } from '../../api/addressApi'
 import { getCountries } from '../../api/countryApi'
 import { getUserProfile } from '../../api/userApi'
-import { placeOrder } from '../../api/orderApi'
+import { createPaymentIntent, placeOrder } from '../../api/orderApi'
 import type { CountryPhone } from '../../api/countryApi'
 import type { Address } from '../../types/address'
 import type { CheckoutAddressInput, Order, PaymentMethod } from '../../types/order'
@@ -27,6 +29,44 @@ const emptyShippingAddress: CheckoutAddressInput = {
   phone: '',
 }
 
+type ConfirmCardPayment = () => Promise<string>
+
+const stripePublishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY
+const stripePromise = stripePublishableKey ? loadStripe(stripePublishableKey) : null
+
+function StripePaymentFields({
+  onConfirmReady,
+}: {
+  onConfirmReady: (confirm: ConfirmCardPayment | null) => void
+}) {
+  const stripe = useStripe()
+  const elements = useElements()
+
+  useEffect(() => {
+    onConfirmReady(async () => {
+      if (!stripe || !elements) {
+        throw new Error('The secure payment form is still loading.')
+      }
+
+      const { error, paymentIntent } = await stripe.confirmPayment({
+        elements,
+        redirect: 'if_required',
+      })
+      if (error) {
+        throw new Error(error.message || 'Your card payment could not be completed.')
+      }
+      if (!paymentIntent || paymentIntent.status !== 'succeeded') {
+        throw new Error('Your card payment was not completed.')
+      }
+      return paymentIntent.id
+    })
+
+    return () => onConfirmReady(null)
+  }, [elements, onConfirmReady, stripe])
+
+  return <PaymentElement />
+}
+
 export default function Checkout() {
   const { token } = useAuth()
   const { cart, refreshCart } = useCart()
@@ -42,10 +82,10 @@ export default function Checkout() {
   const [contactEmail, setContactEmail] = useState('')
   const [contactPhone, setContactPhone] = useState('')
 
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card')
-  const [cardNumber, setCardNumber] = useState('')
-  const [cardExpiry, setCardExpiry] = useState('')
-  const [cardCvv, setCardCvv] = useState('')
+  const paymentMethod: PaymentMethod = 'card'
+  const [paymentClientSecret, setPaymentClientSecret] = useState<string | null>(null)
+  const [loadingPayment, setLoadingPayment] = useState(false)
+  const [confirmCardPayment, setConfirmCardPayment] = useState<ConfirmCardPayment | null>(null)
 
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -113,6 +153,37 @@ export default function Checkout() {
       .catch(() => {})
   }, [])
 
+  useEffect(() => {
+    if (cart.items.length === 0) {
+      setPaymentClientSecret(null)
+      return
+    }
+
+    let cancelled = false
+    setLoadingPayment(true)
+    setPaymentClientSecret(null)
+    createPaymentIntent(token)
+      .then(({ clientSecret }) => {
+        if (!cancelled) {
+          setPaymentClientSecret(clientSecret)
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Could not load the secure payment form.')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoadingPayment(false)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [cart.items, token])
+
   const updateShippingField = (field: keyof CheckoutAddressInput, value: string) => {
     setShippingAddress((current) => ({ ...current, [field]: value }))
   }
@@ -120,6 +191,10 @@ export default function Checkout() {
   const selectedPhoneCountry = countries.find((country) => country.code === phoneCountryCode)
   const phoneNumber = (value: string) =>
     value && selectedPhoneCountry ? `+${selectedPhoneCountry.dialCode.replace(/\D/g, '')}${value}` : value || undefined
+
+  const handleConfirmReady = useCallback((confirm: ConfirmCardPayment | null) => {
+    setConfirmCardPayment(() => confirm)
+  }, [])
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -131,6 +206,12 @@ export default function Checkout() {
     setError('')
 
     try {
+      const paymentIntentId =
+        paymentMethod === 'card'
+          ? await (confirmCardPayment
+              ? confirmCardPayment()
+              : Promise.reject(new Error('The secure payment form is still loading.')))
+          : undefined
       const placedOrder = await placeOrder(token, {
         contactEmail,
         contactPhone: phoneNumber(contactPhone),
@@ -140,12 +221,8 @@ export default function Checkout() {
             ? { ...shippingAddress, phone: undefined }
             : undefined,
         paymentMethod,
-        cardNumber: paymentMethod === 'card' ? cardNumber : undefined,
-        cardExpiry: paymentMethod === 'card' ? cardExpiry : undefined,
+        paymentIntentId,
       })
-      setCardNumber('')
-      setCardExpiry('')
-      setCardCvv('')
       setOrder(placedOrder)
       await refreshCart()
     } catch (err) {
@@ -370,67 +447,17 @@ export default function Checkout() {
           </section>
 
           <section className="checkout-section">
-            <h2>Payment method</h2>
-            <div className="checkout-payment-options">
-              <label className="checkout-address-option">
-                <input
-                  type="radio"
-                  name="payment"
-                  checked={paymentMethod === 'card'}
-                  onChange={() => setPaymentMethod('card')}
-                />
-                <span>Credit / Debit Card</span>
-              </label>
-              <label className="checkout-address-option">
-                <input
-                  type="radio"
-                  name="payment"
-                  checked={paymentMethod === 'paypal'}
-                  onChange={() => setPaymentMethod('paypal')}
-                />
-                <span>PayPal</span>
-              </label>
-              <label className="checkout-address-option">
-                <input
-                  type="radio"
-                  name="payment"
-                  checked={paymentMethod === 'cod'}
-                  onChange={() => setPaymentMethod('cod')}
-                />
-                <span>Cash on Delivery</span>
-              </label>
-            </div>
-
-            {paymentMethod === 'card' && (
-              <div className="checkout-field-grid">
-                <Input
-                  label="Card number"
-                  id="card-number"
-                  inputMode="numeric"
-                  autoComplete="cc-number"
-                  required
-                  value={cardNumber}
-                  onChange={(e) => setCardNumber(e.target.value)}
-                />
-                <Input
-                  label="Expiry (MM/YY)"
-                  id="card-expiry"
-                  placeholder="MM/YY"
-                  autoComplete="cc-exp"
-                  required
-                  value={cardExpiry}
-                  onChange={(e) => setCardExpiry(e.target.value)}
-                />
-                <Input
-                  label="CVV"
-                  id="card-cvv"
-                  inputMode="numeric"
-                  autoComplete="cc-csc"
-                  required
-                  value={cardCvv}
-                  onChange={(e) => setCardCvv(e.target.value)}
-                />
-              </div>
+            <h2>Card payment</h2>
+            {!stripePromise ? (
+              <p className="checkout-error">Card payments are not configured.</p>
+            ) : loadingPayment ? (
+              <p>Loading secure payment form...</p>
+            ) : paymentClientSecret ? (
+              <Elements stripe={stripePromise} options={{ clientSecret: paymentClientSecret }}>
+                <StripePaymentFields onConfirmReady={handleConfirmReady} />
+              </Elements>
+            ) : (
+              <p className="checkout-error">Could not load the secure payment form.</p>
             )}
           </section>
 

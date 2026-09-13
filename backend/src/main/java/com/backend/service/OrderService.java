@@ -3,16 +3,17 @@ package com.backend.service;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.backend.dto.CheckoutAddressRequest;
 import com.backend.dto.CheckoutRequest;
+import com.backend.dto.MailBody;
 import com.backend.dto.OrderItemResponse;
 import com.backend.dto.OrderResponse;
 import com.backend.entity.Address;
@@ -31,7 +32,6 @@ import com.backend.repository.ProductRepository;
 
 @Service
 public class OrderService {
-    private static final Set<String> PAYMENT_METHODS = Set.of("card", "paypal", "cod");
     private static final String DEFAULT_CURRENCY = "EUR";
     private static final Pattern POSTAL_CODE_PATTERN = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9 -]{1,11}$");
     private static final Pattern PHONE_NUMBER_PATTERN = Pattern.compile("^\\+[1-9]\\d{7,14}$");
@@ -43,6 +43,8 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
     private final CountryPhoneService countryPhoneService;
+    private final PaymentService paymentService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public OrderService(
             CartRepository cartRepository,
@@ -51,7 +53,9 @@ public class OrderService {
             AddressRepository addressRepository,
             OrderRepository orderRepository,
             OrderItemRepository orderItemRepository,
-            CountryPhoneService countryPhoneService) {
+            CountryPhoneService countryPhoneService,
+            PaymentService paymentService,
+            ApplicationEventPublisher eventPublisher) {
         this.cartRepository = cartRepository;
         this.cartItemRepository = cartItemRepository;
         this.productRepository = productRepository;
@@ -59,6 +63,8 @@ public class OrderService {
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
         this.countryPhoneService = countryPhoneService;
+        this.paymentService = paymentService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -83,15 +89,19 @@ public class OrderService {
             }
         }
 
+        BigDecimal total = cartItems.stream()
+                .map(item -> item.getProduct().getPrice().multiply(BigDecimal.valueOf(item.getQuantity())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
         Order order = new Order();
         order.setUser(user);
         order.setCurrency(DEFAULT_CURRENCY);
         order.setContactEmail(request.contactEmail());
         order.setContactPhone(normalizeRequiredPhone(request.contactPhone()));
         applyShippingAddress(order, user, request);
-        applyPayment(order, request);
+        applyPayment(order, request, total, user);
+        order.setTotal(total);
 
-        BigDecimal total = BigDecimal.ZERO;
         order = orderRepository.save(order);
 
         for (CartItem cartItem : cartItems) {
@@ -107,16 +117,14 @@ public class OrderService {
             orderItem.setLineTotal(lineTotal);
             orderItemRepository.save(orderItem);
 
-            total = total.add(lineTotal);
-
             product.setStockQuantity(product.getStockQuantity() - cartItem.getQuantity());
             productRepository.save(product);
         }
 
-        order.setTotal(total);
-        order = orderRepository.save(order);
-
         cartItems.forEach(cartItemRepository::delete);
+
+        eventPublisher.publishEvent(new OrderConfirmationEmailRequested(
+                MailBody.orderConfirmation(order, orderItemRepository.findByOrderIdOrderByIdAsc(order.getId()))));
 
         return toResponse(order);
     }
@@ -173,24 +181,15 @@ public class OrderService {
         order.setShippingPhone(null);
     }
 
-    private void applyPayment(Order order, CheckoutRequest request) {
+    private void applyPayment(Order order, CheckoutRequest request, BigDecimal total, User user) {
         String paymentMethod = request.paymentMethod() == null ? "" : request.paymentMethod().trim().toLowerCase();
-        if (!PAYMENT_METHODS.contains(paymentMethod)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please select a valid payment method.");
+        if (!"card".equals(paymentMethod)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Card payment is required.");
         }
         order.setPaymentMethod(paymentMethod);
 
-        if ("card".equals(paymentMethod)) {
-            String digitsOnly = request.cardNumber() == null ? "" : request.cardNumber().replaceAll("\\D", "");
-            if (digitsOnly.length() < 12 || digitsOnly.length() > 19) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a valid card number.");
-            }
-            if (request.cardExpiry() == null || !request.cardExpiry().matches("(0[1-9]|1[0-2])/\\d{2}")) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a valid expiry date (MM/YY).");
-            }
-            // Only the last 4 digits are retained; the full card number and CVV are never persisted.
-            order.setPaymentReference("Card ending in " + digitsOnly.substring(digitsOnly.length() - 4));
-        }
+        order.setPaymentReference(paymentService.verifySuccessfulPayment(request.paymentIntentId(), total, user));
+        order.setStatus("PAID");
     }
 
     private boolean isBlank(String value) {

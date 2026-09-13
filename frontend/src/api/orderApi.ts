@@ -24,6 +24,14 @@ export function placeOrder(token: string, checkoutRequest: CheckoutRequest): Pro
   return request('/api/orders', token, { method: 'POST', body: JSON.stringify(checkoutRequest) })
 }
 
+export interface PaymentIntent {
+  clientSecret: string
+}
+
+export function createPaymentIntent(token: string): Promise<PaymentIntent> {
+  return request('/api/payments/intent', token, { method: 'POST' })
+}
+
 export function getOrder(token: string, id: number): Promise<Order> {
   return request(`/api/orders/${id}`, token)
 }

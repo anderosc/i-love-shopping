@@ -1,4 +1,4 @@
-export type PaymentMethod = 'card' | 'paypal' | 'cod'
+export type PaymentMethod = 'card'
 
 export interface CheckoutAddressInput {
   firstName: string
@@ -19,8 +19,7 @@ export interface CheckoutRequest {
   addressId?: number
   shippingAddress?: CheckoutAddressInput
   paymentMethod: PaymentMethod
-  cardNumber?: string
-  cardExpiry?: string
+  paymentIntentId?: string
 }
 
 export interface OrderItem {

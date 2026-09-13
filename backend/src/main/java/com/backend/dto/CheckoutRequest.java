@@ -6,6 +6,5 @@ public record CheckoutRequest(
         Long addressId,
         CheckoutAddressRequest shippingAddress,
         String paymentMethod,
-        String cardNumber,
-        String cardExpiry) {
+        String paymentIntentId) {
 }

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Order confirmation</title>
+</head>
+<body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5;">
+  <h1>Thanks for your order, {{customerName}}!</h1>
+  <p>We have received your payment for order <strong>#{{orderId}}</strong>.</p>
+
+  <h2>Order summary</h2>
+  <table style="width: 100%; border-collapse: collapse;">
+    <tbody>
+      {{itemRows}}
+      <tr>
+        <td style="padding-top: 12px; font-weight: bold;">Total</td>
+        <td style="padding-top: 12px; text-align: right; font-weight: bold;">{{currency}} {{total}}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>Shipping address</h2>
+  <p>
+    {{shippingName}}<br>
+    {{shippingAddress}}<br>
+    {{shippingCity}}<br>
+    {{shippingCountry}}
+  </p>
+</body>
+</html>
