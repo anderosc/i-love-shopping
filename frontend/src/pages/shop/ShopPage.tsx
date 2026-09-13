@@ -13,6 +13,7 @@ export default function ShopPage() {
   const [products, setProducts] = useState<Product[]>([])
   const [images, setImages] = useState<Record<string, string>>({})
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null)
+  const [expandedCategoryIds, setExpandedCategoryIds] = useState<Set<number>>(new Set())
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedBrand, setSelectedBrand] = useState<string>('')
   const [minPrice, setMinPrice] = useState<string>('')
@@ -150,6 +151,19 @@ export default function ShopPage() {
     setSortBy('relevance')
   }
 
+  const selectParentCategory = (categoryId: number) => {
+    setSelectedCategoryId(categoryId)
+    setExpandedCategoryIds((current) => {
+      const next = new Set(current)
+      if (next.has(categoryId)) {
+        next.delete(categoryId)
+      } else {
+        next.add(categoryId)
+      }
+      return next
+    })
+  }
+
   return (
     <main className="shop-page">
       <div className="shop-container">
@@ -184,18 +198,25 @@ export default function ShopPage() {
                 {parentCategories.map((parent) => {
                   const subs = subCategoriesByParent.get(parent.id) || []
                   const isParentActive = selectedCategoryId === parent.id
+                  const isExpanded = expandedCategoryIds.has(parent.id)
 
                   return (
                     <li key={parent.id}>
                       <button
                         type="button"
                         className={`category-item-btn ${isParentActive ? 'active' : ''}`}
-                        onClick={() => setSelectedCategoryId(parent.id)}
+                        onClick={() => selectParentCategory(parent.id)}
+                        aria-expanded={subs.length > 0 ? isExpanded : undefined}
                       >
                         <span>{parent.name}</span>
+                        {subs.length > 0 && (
+                          <span className="category-expand-icon" aria-hidden="true">
+                            {isExpanded ? '−' : '+'}
+                          </span>
+                        )}
                       </button>
 
-                      {subs.length > 0 && (
+                      {subs.length > 0 && isExpanded && (
                         <ul className="category-sub-list">
                           {subs.map((sub) => (
                             <li key={sub.id}>
