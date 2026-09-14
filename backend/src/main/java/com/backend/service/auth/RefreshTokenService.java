@@ -57,7 +57,7 @@ public class RefreshTokenService {
                 .orElseThrow(() -> new InvalidRefreshTokenException("Refresh token is invalid."));
 
         if (current.getRevokedAt() != null) {
-            refreshTokenRepository.revokeFamily(current.getFamilyId());
+            refreshTokenRepository.revokeFamily(current.getFamilyId(), Instant.now());
             throw new InvalidRefreshTokenException("Refresh token has already been used or revoked.");
         }
         if (!current.getExpiresAt().isAfter(Instant.now())) {

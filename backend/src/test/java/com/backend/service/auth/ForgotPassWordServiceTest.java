@@ -59,7 +59,7 @@ class ForgotPassWordServiceTest {
                 .expiresAt(LocalDateTime.now().plusSeconds(60))
                 .build();
 
-        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(userRepository.findByEmailIgnoreCase(user.getEmail())).thenReturn(Optional.of(user));
         when(forgotPasswordRepository.findByOtpAndUser(123456, user)).thenReturn(Optional.of(resetToken));
         when(forgotPasswordRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 

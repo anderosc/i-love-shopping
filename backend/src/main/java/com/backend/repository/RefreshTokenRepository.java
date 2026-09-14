@@ -17,6 +17,6 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     Optional<RefreshToken> findByTokenHashForUpdate(String tokenHash);
 
     @Modifying
-    @Query("update RefreshToken token set token.revokedAt = CURRENT_TIMESTAMP where token.familyId = ?1 and token.revokedAt is null")
-    void revokeFamily(java.util.UUID familyId);
+    @Query("update RefreshToken token set token.revokedAt = ?2 where token.familyId = ?1 and token.revokedAt is null")
+    void revokeFamily(java.util.UUID familyId, java.time.Instant revokedAt);
 }

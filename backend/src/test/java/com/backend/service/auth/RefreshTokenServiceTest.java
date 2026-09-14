@@ -56,7 +56,9 @@ class RefreshTokenServiceTest {
         assertThrows(RefreshTokenService.InvalidRefreshTokenException.class,
                 () -> refreshTokenService.rotate("reused-token"));
 
-        verify(refreshTokenRepository).revokeFamily(current.getFamilyId());
+        verify(refreshTokenRepository).revokeFamily(
+                org.mockito.ArgumentMatchers.eq(current.getFamilyId()),
+                org.mockito.ArgumentMatchers.any(Instant.class));
     }
 
     private RefreshToken validToken() {

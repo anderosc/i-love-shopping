@@ -12,7 +12,8 @@ A modern, secure, full-stack Business-to-Consumer (B2C) e-commerce platform buil
 5. [Security & Authentication](#-security--authentication)
 6. [Installation & Setup](#-installation--setup)
 7. [API Endpoints](#-api-endpoints)
-8. [Testing Guide](#-testing-guide)
+8. [Testing Approach](#testing-approach)
+9. [Manual Test Checklist](#security-critical-manual-test-checklist)
 
 ---
 
@@ -552,9 +553,15 @@ cd backend
 ./mvnw test
 ```
 
-For a manual test, I register a user, log in, refresh the page, log out, try the protected page again, enable 2FA, and search/filter products in the shop page. I also test invalid emails, weak passwords, wrong 2FA codes, and an expired or reused refresh token.
+### Security-critical manual test checklist
 
-The current automated suite has unit and controller-level coverage, but dedicated API integration tests and Spring Security authorization tests still need to be added for complete test coverage.
+Run these tests against an environment configured with test-only Google OAuth and reCAPTCHA credentials. Do not use production accounts or secrets.
+
+1. **CAPTCHA verification:** Open registration and confirm the reCAPTCHA v3 flow completes without interrupting a legitimate registration. Submit the form with a missing, expired, or deliberately invalid CAPTCHA token and confirm registration is refused with a useful error, no account is created, and the user can obtain a fresh token and retry.
+2. **Google OAuth2:** Start the Google sign-in flow and confirm the browser is redirected to the expected Google consent screen. Sign in with a test account, grant consent, and confirm the callback returns to the application as the correct authenticated user. Repeat the flow for an existing user, cancel consent, and deny access; each failure path must return safely to the application without an authenticated session or a server error.
+3. **Two-factor authentication:** Register and sign in with a test user, enable 2FA, scan the generated QR code with an authenticator app, and verify a current TOTP code to activate it. Log out and sign in again: verify that the password step alone cannot access protected pages, a valid current TOTP code completes login, and an invalid or expired code is rejected. Verify a recovery code works once and cannot be reused.
+
+Continue to manually check registration validation, refresh behavior, logout, protected routes, and product search/filtering after authentication changes.
 
 ### Architecture and scalability
 

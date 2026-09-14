@@ -22,7 +22,10 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.access.HttpStatusAccessDeniedHandler;
 import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -96,7 +99,9 @@ public class SecurityConfig {
                                 .requestMatchers("/2fa/login/verify").authenticated()
                                                 .anyRequest().access((authentication, context) -> {
                                                         org.springframework.security.core.Authentication currentAuthentication = authentication.get();
-                                                        if (currentAuthentication == null || !currentAuthentication.isAuthenticated()) {
+                                                        if (currentAuthentication == null
+                                                                        || !currentAuthentication.isAuthenticated()
+                                                                        || currentAuthentication instanceof org.springframework.security.authentication.AnonymousAuthenticationToken) {
                                                                 return new AuthorizationDecision(false);
                                                         }
 
@@ -132,7 +137,10 @@ public class SecurityConfig {
                                         jwtAuthenticationConverter
                                 )
                         )
-                );
+                )
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+                        .accessDeniedHandler(new HttpStatusAccessDeniedHandler(HttpStatus.FORBIDDEN)));
 
         return httpSecurity.build();
     }
