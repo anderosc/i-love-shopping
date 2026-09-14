@@ -52,7 +52,7 @@ public class ForgotPassWordService {
 
         PasswordResetToken resetToken = PasswordResetToken.builder()
                 .otp(otp)
-                .expiresAt(now.plusSeconds(70))
+                .expiresAt(now.plusSeconds(300))
                 .createdAt(now)
                 .user(user)
                 .build();
