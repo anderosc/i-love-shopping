@@ -1,9 +1,8 @@
-import { apiUrl } from '../config/apiconfig'
+import { apiFetch } from '../config/apiconfig'
 import type { CheckoutRequest, Order } from '../types/order'
 
 async function request<T>(path: string, token: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(apiUrl(path), {
-    credentials: 'include',
+  const response = await apiFetch(path, {
     ...options,
     headers: {
       'Content-Type': 'application/json',

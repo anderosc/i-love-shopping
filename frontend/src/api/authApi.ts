@@ -1,4 +1,4 @@
-import { apiUrl } from '../config/apiconfig'
+import { apiFetch, apiUrl, initializeCsrfToken } from '../config/apiconfig'
 
 type ApiResponse = {
   token?: string
@@ -26,10 +26,9 @@ async function readResponse(response: Response): Promise<ApiResponse> {
 }
 
 async function post(path: string, body?: unknown): Promise<ApiResponse> {
-  const response = await fetch(apiUrl(path), {
+  const response = await apiFetch(path, {
     method: 'POST',
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    credentials: 'include',
     body: body ? JSON.stringify(body) : undefined,
   })
   const data = await readResponse(response)
@@ -41,11 +40,14 @@ async function post(path: string, body?: unknown): Promise<ApiResponse> {
   return data
 }
 
-export function login(email: string, password: string) {
-  return post('/auth/login', { email, password }).then((data) => ({
+export async function login(email: string, password: string) {
+  const data = await post('/auth/login', { email, password })
+  await initializeCsrfToken()
+
+  return {
     ...data,
     token: data.token ?? data.accessToken,
-  }))
+  }
 }
 
 export function refreshAccessToken() {
@@ -62,9 +64,8 @@ export function refreshAccessToken() {
 }
 
 export async function verifyTwoFactorLogin(challengeToken: string, code: string) {
-  const response = await fetch(apiUrl('/2fa/login/verify'), {
+  const response = await apiFetch('/2fa/login/verify', {
     method: 'POST',
-    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${challengeToken}`,

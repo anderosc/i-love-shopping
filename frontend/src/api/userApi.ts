@@ -1,4 +1,4 @@
-import { apiUrl } from '../config/apiconfig'
+import { apiFetch } from '../config/apiconfig'
 
 export type UserProfile = {
   id: number
@@ -23,8 +23,7 @@ export type TwoFactorActivation = TwoFactorStatus & {
 }
 
 async function requestProfile(token: string, options?: RequestInit): Promise<UserProfile> {
-  const response = await fetch(apiUrl('/api/users/hello'), {
-    credentials: 'include',
+  const response = await apiFetch('/api/users/hello', {
     ...options,
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -49,8 +48,7 @@ export async function getUserProfile(token: string) {
 }
 
 export async function getTwoFactorStatus(token: string): Promise<TwoFactorStatus> {
-  const response = await fetch(apiUrl('/2fa/status'), {
-    credentials: 'include',
+  const response = await apiFetch('/2fa/status', {
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   })
 
@@ -67,9 +65,8 @@ export async function getTwoFactorStatus(token: string): Promise<TwoFactorStatus
 }
 
 export async function setupTwoFactor(token: string): Promise<TwoFactorSetup> {
-  const response = await fetch(apiUrl('/2fa/setup'), {
+  const response = await apiFetch('/2fa/setup', {
     method: 'POST',
-    credentials: 'include',
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   })
 
@@ -82,9 +79,8 @@ export async function setupTwoFactor(token: string): Promise<TwoFactorSetup> {
 }
 
 export async function verifyTwoFactor(token: string, code: string): Promise<TwoFactorActivation> {
-  const response = await fetch(apiUrl('/2fa/verify'), {
+  const response = await apiFetch('/2fa/verify', {
     method: 'POST',
-    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),

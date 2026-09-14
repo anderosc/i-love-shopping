@@ -1,9 +1,8 @@
-import { apiUrl } from '../config/apiconfig'
+import { apiFetch } from '../config/apiconfig'
 import type { Cart } from '../types/cart'
 
 async function request(path: string, token: string, options?: RequestInit): Promise<Cart> {
-  const response = await fetch(apiUrl(path), {
-    credentials: 'include',
+  const response = await apiFetch(path, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -43,9 +42,8 @@ export function removeCartItem(token: string, productId: number): Promise<Cart> 
 }
 
 export async function clearCart(token: string): Promise<void> {
-  const response = await fetch(apiUrl('/api/cart'), {
+  const response = await apiFetch('/api/cart', {
     method: 'DELETE',
-    credentials: 'include',
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   })
 

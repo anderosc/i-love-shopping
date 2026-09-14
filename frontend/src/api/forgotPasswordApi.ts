@@ -1,4 +1,4 @@
-import { apiUrl } from '../config/apiconfig'
+import { apiFetch } from '../config/apiconfig'
 
 type ApiResponse = {
   message?: string
@@ -7,7 +7,7 @@ type ApiResponse = {
 }
 
 async function request(path: string, options: RequestInit): Promise<ApiResponse> {
-  const response = await fetch(apiUrl(path), options)
+  const response = await apiFetch(path, options)
   const text = await response.text()
   let data: ApiResponse = {}
 

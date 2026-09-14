@@ -1,4 +1,4 @@
-import { apiUrl } from '../config/apiconfig'
+import { apiFetch } from '../config/apiconfig'
 
 export interface CountryPhone {
   name: string
@@ -7,7 +7,7 @@ export interface CountryPhone {
 }
 
 export async function getCountries(): Promise<CountryPhone[]> {
-  const response = await fetch(apiUrl('/api/countries'))
+  const response = await apiFetch('/api/countries')
   if (!response.ok) {
     throw new Error(`Failed to load countries (${response.status})`)
   }

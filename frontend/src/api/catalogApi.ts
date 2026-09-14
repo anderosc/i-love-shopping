@@ -1,8 +1,8 @@
-import { apiUrl } from '../config/apiconfig'
+import { apiFetch } from '../config/apiconfig'
 import type { Brand, Category, Product, ProductImage } from '../types/catalog'
 
 export async function getCategories(): Promise<Category[]> {
-  const response = await fetch(apiUrl('/api/categories'))
+  const response = await apiFetch('/api/categories')
   if (!response.ok) {
     throw new Error(`Failed to load categories (${response.status})`)
   }
@@ -10,7 +10,7 @@ export async function getCategories(): Promise<Category[]> {
 }
 
 export async function getBrands(): Promise<Brand[]> {
-  const response = await fetch(apiUrl('/api/brands'))
+  const response = await apiFetch('/api/brands')
   if (!response.ok) {
     throw new Error(`Failed to load brands (${response.status})`)
   }
@@ -42,7 +42,7 @@ export async function getProducts(params?: ProductSearchParams): Promise<Product
   const queryString = searchParams.toString()
   const endpoint = queryString ? `/api/products?${queryString}` : '/api/products'
 
-  const response = await fetch(apiUrl(endpoint))
+  const response = await apiFetch(endpoint)
   if (!response.ok) {
     throw new Error(`Failed to load products (${response.status})`)
   }
@@ -50,7 +50,7 @@ export async function getProducts(params?: ProductSearchParams): Promise<Product
 }
 
 export async function getProductImages(): Promise<ProductImage[]> {
-  const response = await fetch(apiUrl('/api/product-images'))
+  const response = await apiFetch('/api/product-images')
   if (!response.ok) {
     throw new Error(`Failed to load product images (${response.status})`)
   }
@@ -58,7 +58,7 @@ export async function getProductImages(): Promise<ProductImage[]> {
 }
 
 export async function getProductById(id: number | string): Promise<Product> {
-  const response = await fetch(apiUrl(`/api/products/${id}`))
+  const response = await apiFetch(`/api/products/${id}`)
   if (!response.ok) {
     if (response.status === 404) {
       throw new Error('Product not found.')
@@ -69,7 +69,7 @@ export async function getProductById(id: number | string): Promise<Product> {
 }
 
 export async function getProductBySlug(slug: string): Promise<Product> {
-  const response = await fetch(apiUrl(`/api/products/slug/${slug}`))
+  const response = await apiFetch(`/api/products/slug/${slug}`)
   if (!response.ok) {
     if (response.status === 404) {
       throw new Error('Product not found.')
@@ -80,7 +80,7 @@ export async function getProductBySlug(slug: string): Promise<Product> {
 }
 
 export async function getProductImagesByProductId(productId: number | string): Promise<ProductImage[]> {
-  const response = await fetch(apiUrl(`/api/product-images/product/${productId}`))
+  const response = await apiFetch(`/api/product-images/product/${productId}`)
   if (!response.ok) {
     throw new Error(`Failed to load product images (${response.status})`)
   }

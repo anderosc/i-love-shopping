@@ -114,7 +114,7 @@ public class ForgotPassWordService {
                     "Password must contain at least one uppercase letter, one lowercase letter and one number.");
         }
 
-        userRepository.updatePassword(email, passwordEncoder.encode(password));
+        user.setPassword(passwordEncoder.encode(password));
         resetToken.setUsedAt(LocalDateTime.now());
         forgotPasswordRepository.save(resetToken);
     }
