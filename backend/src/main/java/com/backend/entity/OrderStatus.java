@@ -1,0 +1,7 @@
+package com.backend.entity;
+
+public enum OrderStatus {
+    PENDING_PAYMENT,
+    PAYMENT_SUCCESSFUL,
+    PAYMENT_FAILED
+}
