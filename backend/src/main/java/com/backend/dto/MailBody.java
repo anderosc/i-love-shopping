@@ -63,6 +63,18 @@ public record MailBody(
                 true);
     }
 
+    public static MailBody paymentFailed(Order order) {
+        String content = loadTemplate("mails/PaymentFailed.html")
+                .replace("{{orderId}}", order.getId().toString())
+                .replace("{{customerName}}", escapeHtml(order.getShippingFirstName()));
+
+        return new MailBody(
+                order.getContactEmail(),
+                "Payment failed for order #" + order.getId(),
+                content,
+                true);
+    }
+
     private static String loadTemplate(String templatePath) {
         try (InputStream inputStream = MailBody.class
                 .getClassLoader()

@@ -31,7 +31,7 @@ public record OrderResponse(
     public static OrderResponse from(Order order, List<OrderItemResponse> items) {
         return new OrderResponse(
                 order.getId(),
-                order.getStatus(),
+                order.getStatus().name(),
                 order.getCurrency(),
                 order.getTotal(),
                 items,

@@ -21,6 +21,9 @@ import com.backend.entity.Cart;
 import com.backend.entity.CartItem;
 import com.backend.entity.Order;
 import com.backend.entity.OrderItem;
+import com.backend.entity.OrderStatus;
+import com.backend.entity.Payment;
+import com.backend.entity.PaymentProvider;
 import com.backend.entity.Product;
 import com.backend.entity.User;
 import com.backend.repository.AddressRepository;
@@ -29,6 +32,9 @@ import com.backend.repository.CartRepository;
 import com.backend.repository.OrderItemRepository;
 import com.backend.repository.OrderRepository;
 import com.backend.repository.ProductRepository;
+import com.backend.repository.PaymentRepository;
+import com.backend.repository.OrderStatusHistoryRepository;
+import com.backend.entity.OrderStatusHistory;
 
 @Service
 public class OrderService {
@@ -44,6 +50,8 @@ public class OrderService {
     private final OrderItemRepository orderItemRepository;
     private final CountryPhoneService countryPhoneService;
     private final PaymentService paymentService;
+    private final PaymentRepository paymentRepository;
+    private final OrderStatusHistoryRepository orderStatusHistoryRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     public OrderService(
@@ -55,6 +63,8 @@ public class OrderService {
             OrderItemRepository orderItemRepository,
             CountryPhoneService countryPhoneService,
             PaymentService paymentService,
+            PaymentRepository paymentRepository,
+            OrderStatusHistoryRepository orderStatusHistoryRepository,
             ApplicationEventPublisher eventPublisher) {
         this.cartRepository = cartRepository;
         this.cartItemRepository = cartItemRepository;
@@ -64,6 +74,8 @@ public class OrderService {
         this.orderItemRepository = orderItemRepository;
         this.countryPhoneService = countryPhoneService;
         this.paymentService = paymentService;
+        this.paymentRepository = paymentRepository;
+        this.orderStatusHistoryRepository = orderStatusHistoryRepository;
         this.eventPublisher = eventPublisher;
     }
 
@@ -99,10 +111,20 @@ public class OrderService {
         order.setContactEmail(request.contactEmail());
         order.setContactPhone(normalizeRequiredPhone(request.contactPhone()));
         applyShippingAddress(order, user, request);
-        applyPayment(order, request, total, user);
+        PaymentService.PaymentResult paymentResult = applyPayment(order, request, total, user);
         order.setTotal(total);
+        order.setSubtotal(total);
 
         order = orderRepository.save(order);
+        recordStatus(order, null, OrderStatus.PENDING_PAYMENT, "Payment initiated.");
+
+        Payment payment = new Payment();
+        payment.setOrder(order);
+        payment.setProvider(PaymentProvider.STRIPE);
+        payment.setProviderPaymentId(paymentResult.paymentIntentId());
+        payment.setAmount(total);
+        payment.setCurrency(DEFAULT_CURRENCY);
+        paymentRepository.save(payment);
 
         for (CartItem cartItem : cartItems) {
             Product product = cartItem.getProduct();
@@ -111,20 +133,16 @@ public class OrderService {
             orderItem.setOrder(order);
             orderItem.setProduct(product);
             orderItem.setProductName(product.getName());
+            orderItem.setSku(product.getSku());
             orderItem.setUnitPrice(product.getPrice());
             orderItem.setQuantity(cartItem.getQuantity());
             BigDecimal lineTotal = product.getPrice().multiply(BigDecimal.valueOf(cartItem.getQuantity()));
             orderItem.setLineTotal(lineTotal);
             orderItemRepository.save(orderItem);
 
-            product.setStockQuantity(product.getStockQuantity() - cartItem.getQuantity());
-            productRepository.save(product);
         }
 
-        cartItems.forEach(cartItemRepository::delete);
-
-        eventPublisher.publishEvent(new OrderConfirmationEmailRequested(
-                MailBody.orderConfirmation(order, orderItemRepository.findByOrderIdOrderByIdAsc(order.getId()))));
+        eventPublisher.publishEvent(new PaymentStatusRequested(order.getId(), paymentResult.status()));
 
         return toResponse(order);
     }
@@ -181,15 +199,17 @@ public class OrderService {
         order.setShippingPhone(null);
     }
 
-    private void applyPayment(Order order, CheckoutRequest request, BigDecimal total, User user) {
+    private PaymentService.PaymentResult applyPayment(Order order, CheckoutRequest request, BigDecimal total, User user) {
         String paymentMethod = request.paymentMethod() == null ? "" : request.paymentMethod().trim().toLowerCase();
         if (!"card".equals(paymentMethod)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Card payment is required.");
         }
         order.setPaymentMethod(paymentMethod);
 
-        order.setPaymentReference(paymentService.verifySuccessfulPayment(request.paymentIntentId(), total, user));
-        order.setStatus("PAID");
+        PaymentService.PaymentResult paymentResult = paymentService.getPaymentResult(request.paymentIntentId(), total, user);
+        order.setPaymentReference(paymentResult.paymentIntentId());
+        order.setStatus(OrderStatus.PENDING_PAYMENT);
+        return paymentResult;
     }
 
     private boolean isBlank(String value) {
@@ -230,5 +250,14 @@ public class OrderService {
                 .map(OrderItemResponse::from)
                 .toList();
         return OrderResponse.from(order, items);
+    }
+
+    private void recordStatus(Order order, OrderStatus oldStatus, OrderStatus newStatus, String note) {
+        OrderStatusHistory history = new OrderStatusHistory();
+        history.setOrder(order);
+        history.setOldStatus(oldStatus);
+        history.setNewStatus(newStatus);
+        history.setNote(note);
+        orderStatusHistoryRepository.save(history);
     }
 }

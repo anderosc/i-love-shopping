@@ -10,6 +10,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.backend.dto.PaymentIntentResponse;
 import com.backend.entity.CartItem;
+import com.backend.entity.PaymentStatus;
 import com.backend.entity.User;
 import com.backend.repository.CartItemRepository;
 import com.backend.repository.CartRepository;
@@ -59,7 +60,7 @@ public class PaymentService {
         }
     }
 
-    public String verifySuccessfulPayment(String paymentIntentId, BigDecimal expectedTotal, User user) {
+    public PaymentResult getPaymentResult(String paymentIntentId, BigDecimal expectedTotal, User user) {
         configureStripe();
         if (paymentIntentId == null || paymentIntentId.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Card payment confirmation is required.");
@@ -67,12 +68,15 @@ public class PaymentService {
 
         try {
             PaymentIntent intent = PaymentIntent.retrieve(paymentIntentId);
-            if (!"succeeded".equals(intent.getStatus())
-                    || intent.getAmount() != toMinorUnits(expectedTotal)
+            if (intent.getAmount() != toMinorUnits(expectedTotal)
                     || !user.getId().toString().equals(intent.getMetadata().get("userId"))) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Card payment could not be verified.");
             }
-            return intent.getId();
+            return new PaymentResult(intent.getId(), switch (intent.getStatus()) {
+                case "succeeded" -> PaymentStatus.SUCCESSFUL;
+                case "processing", "requires_action", "requires_confirmation" -> PaymentStatus.PENDING;
+                default -> PaymentStatus.FAILED;
+            });
         } catch (StripeException exception) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Could not verify card payment.");
         }
@@ -87,5 +91,8 @@ public class PaymentService {
 
     private long toMinorUnits(BigDecimal amount) {
         return amount.movePointRight(2).setScale(0, RoundingMode.HALF_UP).longValueExact();
+    }
+
+    public record PaymentResult(String paymentIntentId, PaymentStatus status) {
     }
 }
