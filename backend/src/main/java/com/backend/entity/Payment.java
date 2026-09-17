@@ -57,7 +57,7 @@ public class Payment {
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal amount;
 
-    @Column(nullable = false, length = 3, columnDefinition = "char(3) default 'EUR'")
+    @Column(nullable = false, length = 3, columnDefinition = "char(3)")
     private String currency = "EUR";
 
     @Column(name = "failure_code", length = 100)

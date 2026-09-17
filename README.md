@@ -5,13 +5,13 @@ A modern, secure, full-stack Business-to-Consumer (B2C) e-commerce platform buil
 ---
 
 ## Table of Contents
-1. [Project Overview](#-project-overview)
-2. [Architecture & Tech Stack](#-architecture--tech-stack)
-3. [Key Features](#-key-features)
-4. [Entity Relationship Diagram (ERD)](#-entity-relationship-diagram-erd)
-5. [Security & Authentication](#-security--authentication)
-6. [Installation & Setup](#-installation--setup)
-7. [API Endpoints](#-api-endpoints)
+1. [Project Overview](#project-overview)
+2. [Architecture & Tech Stack](#architecture--tech-stack)
+3. [Key Features](#key-features)
+4. [Entity Relationship Diagram (ERD)](#entity-relationship-diagram-erd)
+5. [Security & Authentication](#security--authentication)
+6. [Installation & Setup](#installation--setup)
+7. [API Endpoints](#api-endpoints)
 8. [Testing Approach](#testing-approach)
 9. [Manual Test Checklist](#security-critical-manual-test-checklist)
 
