@@ -79,6 +79,9 @@ function TopBar() {
 
                 {profileMenuOpen && (
                   <div className="profile-menu" role="menu">
+                    <Link to="/orders" onClick={closeMenu} role="menuitem">
+                      Orders
+                    </Link>
                     <Link to="/profilesettings" onClick={closeMenu} role="menuitem">
                       Profile settings
                     </Link>

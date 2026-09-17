@@ -135,9 +135,15 @@ public class CartService {
         if (cart == null) {
             return;
         }
-        cartItemRepository.findByCartIdOrderByCreatedAtAsc(cart.getId())
-                .forEach(cartItemRepository::delete);
-        touchCart(cart);
+        clearCart(cart);
+    }
+
+    @Transactional
+    public void clearUserCart(User user) {
+        if (user == null) {
+            return;
+        }
+        cartRepository.findByUserId(user.getId()).ifPresent(this::clearCart);
     }
 
     private Optional<Cart> findCart(User user, String rawGuestToken) {
@@ -182,6 +188,11 @@ public class CartService {
             cart.setExpiresAt(LocalDateTime.now().plusSeconds(guestCartLifetimeSeconds));
         }
         cartRepository.save(cart);
+    }
+
+    private void clearCart(Cart cart) {
+        cartItemRepository.deleteByCartId(cart.getId());
+        touchCart(cart);
     }
 
     private CartResponse toResponse(Cart cart) {

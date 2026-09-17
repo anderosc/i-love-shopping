@@ -81,8 +81,13 @@ public class CartController {
     @DeleteMapping
     public void clear(
             Authentication authentication,
-            @CookieValue(name = GuestCartCookieService.COOKIE_NAME, required = false) String guestToken) {
-        cartService.clear(findAuthenticatedUser(authentication), guestToken);
+            @CookieValue(name = GuestCartCookieService.COOKIE_NAME, required = false) String guestToken,
+            HttpServletResponse response) {
+        User user = findAuthenticatedUser(authentication);
+        cartService.clear(user, guestToken);
+        if (user == null && guestToken != null && !guestToken.isBlank()) {
+            guestCartCookieService.clear(response);
+        }
     }
 
     private void applyGuestToken(HttpServletResponse response, CartMutationResult result) {

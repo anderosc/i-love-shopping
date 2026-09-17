@@ -8,6 +8,7 @@ import java.util.List;
 
 import com.backend.entity.Order;
 import com.backend.entity.OrderItem;
+import com.backend.entity.Refund;
 import lombok.Builder;
 
 @Builder
@@ -71,6 +72,32 @@ public record MailBody(
         return new MailBody(
                 order.getContactEmail(),
                 "Payment failed for order #" + order.getId(),
+                content,
+                true);
+    }
+
+    public static MailBody orderCancelled(Order order) {
+        String content = loadTemplate("mails/OrderCancelled.html")
+                .replace("{{orderId}}", order.getId().toString())
+                .replace("{{customerName}}", escapeHtml(order.getShippingFirstName()));
+
+        return new MailBody(
+                order.getContactEmail(),
+                "Order #" + order.getId() + " canceled",
+                content,
+                true);
+    }
+
+    public static MailBody refundConfirmation(Order order, Refund refund) {
+        String content = loadTemplate("mails/RefundProcessed.html")
+                .replace("{{orderId}}", order.getId().toString())
+                .replace("{{customerName}}", escapeHtml(order.getShippingFirstName()))
+                .replace("{{currency}}", escapeHtml(order.getCurrency()))
+                .replace("{{amount}}", formatAmount(refund.getAmount()));
+
+        return new MailBody(
+                order.getContactEmail(),
+                "Refund processed for order #" + order.getId(),
                 content,
                 true);
     }

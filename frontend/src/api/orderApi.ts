@@ -1,5 +1,5 @@
 import { apiFetch } from '../config/apiconfig'
-import type { CheckoutRequest, Order } from '../types/order'
+import type { CheckoutRequest, Order, OrderDetails, OrderFilters, OrderSummary } from '../types/order'
 
 async function request<T>(path: string, token: string, options?: RequestInit): Promise<T> {
   const response = await apiFetch(path, {
@@ -31,6 +31,28 @@ export function createPaymentIntent(token: string): Promise<PaymentIntent> {
   return request('/api/payments/intent', token, { method: 'POST' })
 }
 
-export function getOrder(token: string, id: number): Promise<Order> {
+export function listOrders(token: string, filters: OrderFilters = {}): Promise<OrderSummary[]> {
+  const params = new URLSearchParams()
+  if (filters.status) {
+    params.set('status', filters.status)
+  }
+  if (filters.fromDate) {
+    params.set('fromDate', filters.fromDate)
+  }
+  if (filters.toDate) {
+    params.set('toDate', filters.toDate)
+  }
+  const query = params.toString()
+  return request(`/api/orders${query ? `?${query}` : ''}`, token)
+}
+
+export function getOrder(token: string, id: number): Promise<OrderDetails> {
   return request(`/api/orders/${id}`, token)
+}
+
+export function cancelOrder(token: string, id: number, reason?: string): Promise<OrderDetails> {
+  return request(`/api/orders/${id}/cancel`, token, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  })
 }

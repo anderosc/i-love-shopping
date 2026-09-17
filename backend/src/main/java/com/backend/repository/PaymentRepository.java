@@ -9,4 +9,5 @@ import com.backend.entity.PaymentProvider;
 
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
     Optional<Payment> findByProviderAndProviderPaymentId(PaymentProvider provider, String providerPaymentId);
+    Optional<Payment> findTopByOrderIdOrderByCreatedAtDesc(Long orderId);
 }

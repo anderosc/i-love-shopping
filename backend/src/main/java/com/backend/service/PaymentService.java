@@ -10,6 +10,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.backend.dto.PaymentIntentResponse;
 import com.backend.entity.CartItem;
+import com.backend.entity.Payment;
+import com.backend.entity.PaymentProvider;
 import com.backend.entity.PaymentStatus;
 import com.backend.entity.User;
 import com.backend.repository.CartItemRepository;
@@ -17,6 +19,7 @@ import com.backend.repository.CartRepository;
 import com.stripe.Stripe;
 import com.stripe.exception.StripeException;
 import com.stripe.model.PaymentIntent;
+import com.stripe.param.RefundCreateParams;
 import com.stripe.param.PaymentIntentCreateParams;
 
 @Service
@@ -79,6 +82,29 @@ public class PaymentService {
             });
         } catch (StripeException exception) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Could not verify card payment.");
+        }
+    }
+
+    public String refundPayment(Payment payment, BigDecimal amount, String reason) {
+        configureStripe();
+        if (payment.getProvider() != PaymentProvider.STRIPE) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Refunds are only available for Stripe payments.");
+        }
+        if (payment.getProviderPaymentId() == null || payment.getProviderPaymentId().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The payment does not have a provider reference.");
+        }
+
+        try {
+            com.stripe.model.Refund refund = com.stripe.model.Refund.create(RefundCreateParams.builder()
+                    .setPaymentIntent(payment.getProviderPaymentId())
+                    .setAmount(toMinorUnits(amount))
+                    .setReason(RefundCreateParams.Reason.REQUESTED_BY_CUSTOMER)
+                    .putMetadata("paymentId", payment.getId().toString())
+                    .putMetadata("reason", reason == null ? "" : reason)
+                    .build());
+            return refund.getId();
+        } catch (StripeException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Could not process the refund.");
         }
     }
 

@@ -1,5 +1,13 @@
 export type PaymentMethod = 'card'
 
+export type OrderStatus =
+  | 'PENDING_PAYMENT'
+  | 'PAYMENT_SUCCESSFUL'
+  | 'PAYMENT_FAILED'
+  | 'CANCELED'
+  | 'REFUND_PENDING'
+  | 'REFUNDED'
+
 export interface CheckoutAddressInput {
   firstName: string
   lastName: string
@@ -32,7 +40,8 @@ export interface OrderItem {
 
 export interface Order {
   id: number
-  status: string
+  orderNumber: string
+  status: OrderStatus
   currency: string
   total: number
   items: OrderItem[]
@@ -51,4 +60,60 @@ export interface Order {
   paymentMethod: string
   paymentReference: string | null
   createdAt: string
+  placedAt: string | null
+  cancelledAt: string | null
+}
+
+export interface OrderSummary {
+  id: number
+  orderNumber: string
+  status: OrderStatus
+  currency: string
+  total: number
+  itemCount: number
+  trackingStatus: string | null
+  trackingNumber: string | null
+  refundStatus: string | null
+  canCancel: boolean
+  createdAt: string
+}
+
+export interface OrderStatusHistoryEntry {
+  status: OrderStatus
+  note: string | null
+  createdAt: string
+}
+
+export interface Shipment {
+  carrier: string | null
+  trackingNumber: string | null
+  status: string
+  shippedAt: string | null
+  estimatedDeliveryAt: string | null
+  deliveredAt: string | null
+}
+
+export interface Refund {
+  amount: number
+  status: string
+  reason: string | null
+  providerRefundId: string | null
+  createdAt: string
+  processedAt: string | null
+}
+
+export interface OrderDetails extends Order {
+  subtotal: number
+  estimatedDeliveryFrom: string | null
+  estimatedDeliveryTo: string | null
+  canCancel: boolean
+  statusHistory: OrderStatusHistoryEntry[]
+  shipments: Shipment[]
+  refunds: Refund[]
+}
+
+export interface OrderFilters {
+  status?: OrderStatus | ''
+  fromDate?: string
+  toDate?: string
 }

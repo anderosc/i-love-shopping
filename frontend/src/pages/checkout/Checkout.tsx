@@ -10,7 +10,7 @@ import { useCart } from '../../context/useCart'
 import { getAddresses } from '../../api/addressApi'
 import { getCountries } from '../../api/countryApi'
 import { getUserProfile } from '../../api/userApi'
-import { createPaymentIntent, placeOrder } from '../../api/orderApi'
+import { createPaymentIntent, getOrder, placeOrder } from '../../api/orderApi'
 import type { CountryPhone } from '../../api/countryApi'
 import type { Address } from '../../types/address'
 import type { CheckoutAddressInput, Order, PaymentMethod } from '../../types/order'
@@ -35,8 +35,10 @@ const stripePublishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY
 const stripePromise = stripePublishableKey ? loadStripe(stripePublishableKey) : null
 
 function StripePaymentFields({
+  paymentClientSecret,
   onConfirmReady,
 }: {
+  paymentClientSecret: string
   onConfirmReady: (confirm: ConfirmCardPayment | null) => void
 }) {
   const stripe = useStripe()
@@ -52,24 +54,26 @@ function StripePaymentFields({
         elements,
         redirect: 'if_required',
       })
-      if (error) {
-        throw new Error(error.message || 'Your card payment could not be completed.')
+
+      const resolvedPaymentIntent =
+        paymentIntent ?? (await stripe.retrievePaymentIntent(paymentClientSecret)).paymentIntent
+
+      if (!resolvedPaymentIntent?.id) {
+        throw new Error(error?.message || 'Your card payment could not be completed.')
       }
-      if (!paymentIntent || paymentIntent.status !== 'succeeded') {
-        throw new Error('Your card payment was not completed.')
-      }
-      return paymentIntent.id
+
+      return resolvedPaymentIntent.id
     })
 
     return () => onConfirmReady(null)
-  }, [elements, onConfirmReady, stripe])
+  }, [elements, onConfirmReady, paymentClientSecret, stripe])
 
   return <PaymentElement />
 }
 
 export default function Checkout() {
   const { token } = useAuth()
-  const { cart, refreshCart } = useCart()
+  const { cart, clearCart, refreshCart } = useCart()
   const navigate = useNavigate()
 
   const [addresses, setAddresses] = useState<Address[]>([])
@@ -154,30 +158,34 @@ export default function Checkout() {
   }, [])
 
   useEffect(() => {
-    if (cart.items.length === 0) {
-      setPaymentClientSecret(null)
-      return
-    }
-
     let cancelled = false
-    setLoadingPayment(true)
-    setPaymentClientSecret(null)
-    createPaymentIntent(token)
-      .then(({ clientSecret }) => {
+    const loadPaymentIntent = async () => {
+      if (cart.items.length === 0) {
+        setPaymentClientSecret(null)
+        setLoadingPayment(false)
+        return
+      }
+
+      setLoadingPayment(true)
+      setPaymentClientSecret(null)
+
+      try {
+        const { clientSecret } = await createPaymentIntent(token)
         if (!cancelled) {
           setPaymentClientSecret(clientSecret)
         }
-      })
-      .catch((err) => {
+      } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : 'Could not load the secure payment form.')
         }
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) {
           setLoadingPayment(false)
         }
-      })
+      }
+    }
+
+    void loadPaymentIntent()
 
     return () => {
       cancelled = true
@@ -191,6 +199,24 @@ export default function Checkout() {
   const selectedPhoneCountry = countries.find((country) => country.code === phoneCountryCode)
   const phoneNumber = (value: string) =>
     value && selectedPhoneCountry ? `+${selectedPhoneCountry.dialCode.replace(/\D/g, '')}${value}` : value || undefined
+
+  const waitForResolvedOrder = useCallback(
+    async (initialOrder: Order) => {
+      let currentOrder = initialOrder
+
+      for (let attempt = 0; attempt < 5 && currentOrder.status === 'PENDING_PAYMENT'; attempt += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 500))
+        try {
+          currentOrder = await getOrder(token, initialOrder.id)
+        } catch {
+          return currentOrder
+        }
+      }
+
+      return currentOrder
+    },
+    [token],
+  )
 
   const handleConfirmReady = useCallback((confirm: ConfirmCardPayment | null) => {
     setConfirmCardPayment(() => confirm)
@@ -223,8 +249,13 @@ export default function Checkout() {
         paymentMethod,
         paymentIntentId,
       })
-      setOrder(placedOrder)
-      await refreshCart()
+      const resolvedOrder = await waitForResolvedOrder(placedOrder)
+      setOrder(resolvedOrder)
+      if (resolvedOrder.status === 'PAYMENT_SUCCESSFUL') {
+        await clearCart()
+      } else {
+        await refreshCart()
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not place the order.')
     } finally {
@@ -233,12 +264,27 @@ export default function Checkout() {
   }
 
   if (order) {
+    const paymentSuccessful = order.status === 'PAYMENT_SUCCESSFUL'
+    const paymentFailed = order.status === 'PAYMENT_FAILED'
+    const paymentPending = order.status === 'PENDING_PAYMENT'
+
     return (
       <main className="checkout-page">
         <div className="checkout-confirmation">
-          <h1>Thank you for your order!</h1>
+          <h1>
+            {paymentSuccessful
+              ? 'Thank you for your order!'
+              : paymentFailed
+                ? 'Your payment was not completed.'
+                : 'Your payment is processing.'}
+          </h1>
           <p>
-            Order <strong>#{order.id}</strong> has been placed and a confirmation was sent to {order.contactEmail}.
+            Order <strong>#{order.id}</strong>{' '}
+            {paymentSuccessful
+              ? `has been placed and a confirmation was sent to ${order.contactEmail}.`
+              : paymentFailed
+                ? `was created, but the payment failed. A payment update was sent to ${order.contactEmail}.`
+                : `is waiting for payment confirmation. We will email ${order.contactEmail} when the payment is finalized.`}
           </p>
 
           <ul className="checkout-confirmation-items">
@@ -266,6 +312,7 @@ export default function Checkout() {
             {order.shippingCity} {order.shippingPostalCode}, {order.shippingCountryCode}
           </p>
           <p className="checkout-confirmation-payment">Payment: {order.paymentReference ?? order.paymentMethod}</p>
+          {paymentPending && <p>Your bank or card issuer has not completed the payment yet.</p>}
 
           <Button type="button" onClick={() => navigate('/shop')}>
             Continue shopping
@@ -454,7 +501,7 @@ export default function Checkout() {
               <p>Loading secure payment form...</p>
             ) : paymentClientSecret ? (
               <Elements stripe={stripePromise} options={{ clientSecret: paymentClientSecret }}>
-                <StripePaymentFields onConfirmReady={handleConfirmReady} />
+                <StripePaymentFields paymentClientSecret={paymentClientSecret} onConfirmReady={handleConfirmReady} />
               </Elements>
             ) : (
               <p className="checkout-error">Could not load the secure payment form.</p>

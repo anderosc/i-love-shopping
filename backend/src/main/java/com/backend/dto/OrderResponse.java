@@ -8,6 +8,7 @@ import com.backend.entity.Order;
 
 public record OrderResponse(
         Long id,
+        String orderNumber,
         String status,
         String currency,
         BigDecimal total,
@@ -26,11 +27,14 @@ public record OrderResponse(
         String shippingPhone,
         String paymentMethod,
         String paymentReference,
-        LocalDateTime createdAt) {
+        LocalDateTime createdAt,
+        LocalDateTime placedAt,
+        LocalDateTime cancelledAt) {
 
     public static OrderResponse from(Order order, List<OrderItemResponse> items) {
         return new OrderResponse(
                 order.getId(),
+                order.getOrderNumber(),
                 order.getStatus().name(),
                 order.getCurrency(),
                 order.getTotal(),
@@ -49,6 +53,8 @@ public record OrderResponse(
                 order.getShippingPhone(),
                 order.getPaymentMethod(),
                 order.getPaymentReference(),
-                order.getCreatedAt());
+                order.getCreatedAt(),
+                order.getPlacedAt(),
+                order.getCancelledAt());
     }
 }

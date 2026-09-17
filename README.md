@@ -437,6 +437,8 @@ cd backend
 ```
 The backend starts at `http://localhost:8080`.
 
+If you run the backend directly on your machine while keeping PostgreSQL or RabbitMQ in Docker, make sure the container ports are reachable from the host and that the backend uses matching credentials. RabbitMQ uses AMQP port `5672`, and this project's Docker setup uses `RABBITMQ_USERNAME` / `RABBITMQ_PASSWORD` rather than the local default `guest` account.
+
 ---
 
 ### 3. Frontend Configuration
@@ -486,6 +488,12 @@ The application will be accessible at `http://localhost:5173`.
 
 ### Payments (`/api/payments`)
 - `POST /api/payments/intent` – Create a Stripe Payment Intent for the authenticated user's cart
+
+### Orders (`/api/orders`)
+- `POST /api/orders` – Place an order for the authenticated user
+- `GET /api/orders` – List the authenticated user's orders with optional `status`, `fromDate`, and `toDate` filters
+- `GET /api/orders/{id}` – Get one order with status history, shipment tracking, and refunds
+- `POST /api/orders/{id}/cancel` – Cancel an eligible order and start the refund workflow when payment was already captured
 
 ---
 

@@ -17,11 +17,15 @@ import com.backend.entity.Payment;
 import com.backend.entity.PaymentProvider;
 import com.backend.entity.PaymentStatus;
 import com.backend.entity.Product;
+import com.backend.entity.Refund;
+import com.backend.entity.RefundStatus;
 import com.backend.repository.OrderItemRepository;
 import com.backend.repository.OrderRepository;
 import com.backend.repository.OrderStatusHistoryRepository;
 import com.backend.repository.PaymentRepository;
 import com.backend.repository.ProductRepository;
+import com.backend.repository.RefundRepository;
+import com.backend.service.cart.CartService;
 
 @Component
 public class PaymentStatusConsumer {
@@ -30,6 +34,8 @@ public class PaymentStatusConsumer {
     private final ProductRepository productRepository;
     private final PaymentRepository paymentRepository;
     private final OrderStatusHistoryRepository orderStatusHistoryRepository;
+    private final RefundRepository refundRepository;
+    private final CartService cartService;
     private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     public PaymentStatusConsumer(
@@ -38,12 +44,16 @@ public class PaymentStatusConsumer {
             ProductRepository productRepository,
             PaymentRepository paymentRepository,
             OrderStatusHistoryRepository orderStatusHistoryRepository,
+            RefundRepository refundRepository,
+            CartService cartService,
             org.springframework.context.ApplicationEventPublisher eventPublisher) {
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
         this.productRepository = productRepository;
         this.paymentRepository = paymentRepository;
         this.orderStatusHistoryRepository = orderStatusHistoryRepository;
+        this.refundRepository = refundRepository;
+        this.cartService = cartService;
         this.eventPublisher = eventPublisher;
     }
 
@@ -53,8 +63,11 @@ public class PaymentStatusConsumer {
         PaymentStatusRequested paymentStatus = parse(message);
         Order order = orderRepository.findById(paymentStatus.orderId())
                 .orElseThrow(() -> new AmqpRejectAndDontRequeueException("Order not found for payment status."));
+        if (paymentStatus.status() == PaymentStatus.PENDING) {
+            return;
+        }
 
-        if (order.getStatus() != OrderStatus.PENDING_PAYMENT || paymentStatus.status() == PaymentStatus.PENDING) {
+        if (order.getStatus() != OrderStatus.PENDING_PAYMENT && order.getStatus() != OrderStatus.CANCELED) {
             return;
         }
 
@@ -63,6 +76,26 @@ public class PaymentStatusConsumer {
                 .orElseThrow(() -> new AmqpRejectAndDontRequeueException("Payment not found for order."));
         payment.setStatus(paymentStatus.status());
         payment.setProcessedAt(java.time.LocalDateTime.now());
+
+        if (order.getStatus() == OrderStatus.CANCELED) {
+            if (paymentStatus.status() == PaymentStatus.SUCCESSFUL && !refundRepository.existsByOrderId(order.getId())) {
+                Refund refund = new Refund();
+                refund.setOrder(order);
+                refund.setPayment(payment);
+                refund.setAmount(order.getTotal());
+                refund.setReason("Order was canceled before the payment finished processing.");
+                refund.setStatus(RefundStatus.PENDING);
+                refundRepository.save(refund);
+                transitionStatus(order, OrderStatus.REFUND_PENDING, "Payment completed after cancellation. Refund requested.");
+                orderRepository.save(order);
+                paymentRepository.save(payment);
+                eventPublisher.publishEvent(new RefundRequested(order.getId(), refund.getId()));
+            } else {
+                orderRepository.save(order);
+                paymentRepository.save(payment);
+            }
+            return;
+        }
 
         if (paymentStatus.status() == PaymentStatus.SUCCESSFUL) {
             for (OrderItem item : orderItemRepository.findByOrderIdOrderByIdAsc(order.getId())) {
@@ -87,6 +120,7 @@ public class PaymentStatusConsumer {
             }
             transitionStatus(order, OrderStatus.PAYMENT_SUCCESSFUL, "Payment processed successfully.");
             order.setPlacedAt(java.time.LocalDateTime.now());
+            cartService.clearUserCart(order.getUser());
             eventPublisher.publishEvent(new OrderConfirmationEmailRequested(
                     MailBody.orderConfirmation(order, orderItemRepository.findByOrderIdOrderByIdAsc(order.getId()))));
         } else {

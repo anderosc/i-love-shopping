@@ -10,6 +10,7 @@ import ShopPage from "./pages/shop/ShopPage.tsx";
 import ProductPage from "./pages/product/ProductPage.tsx";
 import ShoppingCart from "./pages/cart/ShoppingCart.tsx";
 import Checkout from "./pages/checkout/Checkout.tsx";
+import OrdersPage from "./pages/orders/OrdersPage.tsx";
 
 function App() {
   const { isAuthenticated, authReady } = useAuth()
@@ -40,6 +41,7 @@ function App() {
             <Route path="/logged-in" element={<HomePage />} />
             <Route path="/forgotpassword" element={isAuthenticated ? <Navigate to="/" replace /> : <ForgotPassword />} />
             <Route path="/profilesettings" element={isAuthenticated ? <ProfileSettings /> : <Navigate to="/login" replace />} />
+            <Route path="/orders" element={isAuthenticated ? <OrdersPage /> : <Navigate to="/login" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </div>

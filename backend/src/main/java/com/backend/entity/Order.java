@@ -69,7 +69,7 @@ public class Order {
     @Column(name = "discount_amount", nullable = false, precision = 12, scale = 2, columnDefinition = "numeric(12,2) default 0")
     private BigDecimal discountAmount = BigDecimal.ZERO;
 
-    @Column(name = "customer_email", nullable = false, length = 320)
+    @Column(name = "contact_email", nullable = false, length = 320)
     private String contactEmail;
 
     @Column(name = "contact_phone", length = 50)
