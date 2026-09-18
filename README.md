@@ -318,10 +318,13 @@ The payload is encoded, not encrypted; sensitive data must never be placed in it
 
 ### Prerequisites
 - **Docker Desktop** (or Docker Engine with the Compose plugin)
+- **Payment simulation CLI** for local payment-provider sandbox testing, such as the Stripe CLI or an equivalent tool supported by your provider
 
 ### Docker setup
 
 Docker Compose runs PostgreSQL, the Spring Boot backend, and the production React frontend. Java, Maven, Node.js, npm, and PostgreSQL are installed inside the containers.
+
+If you want to test local payment callbacks or sandbox events, install and authenticate the payment simulation CLI separately on the host machine.
 
 #### Install Docker Desktop (Windows)
 
@@ -364,6 +367,25 @@ Docker Compose runs PostgreSQL, the Spring Boot backend, and the production Reac
    ```
 
 The frontend is available at `http://localhost:5173` and the backend at `http://localhost:8080`. Stop the stack with `docker compose down`; add `-v` only when you intentionally want to remove the database and uploaded-image volumes.
+
+#### Optional HTTPS with a self-signed certificate
+
+If you already have a self-signed certificate packaged as a Java keystore, you can run the backend over HTTPS by setting these values in the root `.env` file:
+
+```env
+SERVER_SSL_ENABLED=true
+SERVER_PORT=8443
+SERVER_SSL_KEY_STORE=/run/secrets/backend.p12
+SERVER_SSL_KEY_STORE_PASSWORD=changeit
+SERVER_SSL_KEY_STORE_TYPE=PKCS12
+SERVER_SSL_KEY_ALIAS=backend
+COOKIE_SECURE=true
+VITE_BACKEND_URL=https://localhost:8443
+```
+
+Mount the keystore into the backend container with a volume or bind mount that matches `SERVER_SSL_KEY_STORE`. The frontend can stay on HTTP unless you also terminate TLS there.
+
+If you enable backend HTTPS, also set `VITE_BACKEND_URL` to the matching `https://localhost:8443` value so the browser talks to the same scheme and port.
 
 #### Docker commands
 

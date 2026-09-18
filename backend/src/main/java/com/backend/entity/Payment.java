@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -20,6 +21,8 @@ import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+
+import com.backend.entity.converter.EncryptedStringConverter;
 
 @Entity
 @Table(
@@ -47,7 +50,8 @@ public class Payment {
     @Column(nullable = false, length = 20)
     private PaymentProvider provider;
 
-    @Column(name = "provider_payment_id", length = 255)
+        @Convert(converter = EncryptedStringConverter.class)
+        @Column(name = "provider_payment_id", columnDefinition = "text")
     private String providerPaymentId;
 
     @Enumerated(EnumType.STRING)
@@ -60,10 +64,12 @@ public class Payment {
     @Column(nullable = false, length = 3, columnDefinition = "char(3)")
     private String currency = "EUR";
 
-    @Column(name = "failure_code", length = 100)
+        @Convert(converter = EncryptedStringConverter.class)
+        @Column(name = "failure_code", columnDefinition = "text")
     private String failureCode;
 
-    @Column(name = "failure_message", columnDefinition = "text")
+        @Convert(converter = EncryptedStringConverter.class)
+        @Column(name = "failure_message", columnDefinition = "text")
     private String failureMessage;
 
     @Column(name = "created_at", nullable = false, columnDefinition = "timestamp default now()")

@@ -205,7 +205,7 @@ public class CartService {
 
     private String findProductImageUrl(Long productId) {
         return productImageRepository.findFirstByProductIdOrderByPrimaryImageDescSortOrderAsc(productId)
-                .map(ProductImage::getImageUrl)
+                .map(image -> image.getThumbnailUrl() == null ? image.getImageUrl() : image.getThumbnailUrl())
                 .orElse(null);
     }
 

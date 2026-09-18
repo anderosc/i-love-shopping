@@ -11,9 +11,13 @@ import ProductPage from "./pages/product/ProductPage.tsx";
 import ShoppingCart from "./pages/cart/ShoppingCart.tsx";
 import Checkout from "./pages/checkout/Checkout.tsx";
 import OrdersPage from "./pages/orders/OrdersPage.tsx";
+import AdminPage from './pages/admin/AdminPage.tsx'
+import SupportPage from './pages/support/SupportPage.tsx'
+import AboutPage from './pages/about/AboutPage.tsx'
+import NotFoundPage from './pages/notFound/NotFoundPage.tsx'
 
 function App() {
-  const { isAuthenticated, authReady } = useAuth()
+  const { isAuthenticated, authReady, isAdmin } = useAuth()
 
   if (!authReady) {
     return null
@@ -25,10 +29,12 @@ function App() {
         <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/shop" element={<ShopPage />} />
+            <Route path="/about" element={<AboutPage />} />
+            <Route path="/support" element={<SupportPage />} />
             <Route path="/products/:id" element={<ProductPage />} />
             <Route path="/shop/product/:id" element={<ProductPage />} />
             <Route path="/cart" element={<ShoppingCart />} />
-            <Route path="/checkout" element={isAuthenticated ? <Checkout /> : <Navigate to="/login" replace />} />
+            <Route path="/checkout" element={<Checkout />} />
             <Route
               path="/login"
               element={isAuthenticated ? <Navigate to="/" replace /> : <AuthPage key="login" initialMode="login" />}
@@ -42,7 +48,11 @@ function App() {
             <Route path="/forgotpassword" element={isAuthenticated ? <Navigate to="/" replace /> : <ForgotPassword />} />
             <Route path="/profilesettings" element={isAuthenticated ? <ProfileSettings /> : <Navigate to="/login" replace />} />
             <Route path="/orders" element={isAuthenticated ? <OrdersPage /> : <Navigate to="/login" replace />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route
+              path="/admin"
+              element={isAuthenticated ? (isAdmin ? <AdminPage /> : <Navigate to="/" replace />) : <Navigate to="/login" replace />}
+            />
+            <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </div>
   )

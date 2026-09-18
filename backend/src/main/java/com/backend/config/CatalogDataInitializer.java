@@ -14,8 +14,10 @@ import com.backend.entity.Category;
 import com.backend.entity.Brand;
 import com.backend.entity.Product;
 import com.backend.entity.ProductImage;
+import com.backend.entity.DeliveryOption;
 import com.backend.repository.BrandRepository;
 import com.backend.repository.CategoryRepository;
+import com.backend.repository.DeliveryOptionRepository;
 import com.backend.repository.ProductImageRepository;
 import com.backend.repository.ProductRepository;
 
@@ -25,16 +27,19 @@ public class CatalogDataInitializer implements CommandLineRunner {
     private final BrandRepository brandRepository;
     private final ProductRepository productRepository;
     private final ProductImageRepository productImageRepository;
+    private final DeliveryOptionRepository deliveryOptionRepository;
 
     public CatalogDataInitializer(
             CategoryRepository categoryRepository,
             BrandRepository brandRepository,
             ProductRepository productRepository,
-            ProductImageRepository productImageRepository) {
+            ProductImageRepository productImageRepository,
+            DeliveryOptionRepository deliveryOptionRepository) {
         this.categoryRepository = categoryRepository;
         this.brandRepository = brandRepository;
         this.productRepository = productRepository;
         this.productImageRepository = productImageRepository;
+        this.deliveryOptionRepository = deliveryOptionRepository;
     }
 
     record CategoryDefinition(String parentName, List<String> subCategories) {}
@@ -42,6 +47,7 @@ public class CatalogDataInitializer implements CommandLineRunner {
     @Override
     @Transactional
     public void run(String... args) {
+        ensureDeliveryOptions();
         Map<String, Brand> brands = ensureBrands();
 
         if (categoryRepository.count() > 0 && productRepository.count() > 0) {
@@ -184,6 +190,58 @@ public class CatalogDataInitializer implements CommandLineRunner {
             brands.put(brandName, ensureBrand(brandName));
         }
         return brands;
+    }
+
+    private void ensureDeliveryOptions() {
+        if (!deliveryOptionRepository.findByActiveTrueOrderByNameAsc().isEmpty()) {
+            return;
+        }
+
+        List<DeliveryOption> existingOptions = deliveryOptionRepository.findAllByOrderByActiveDescNameAsc();
+        if (!existingOptions.isEmpty()) {
+            DeliveryOption fallbackOption = existingOptions.get(0);
+            fallbackOption.setActive(true);
+            if (fallbackOption.getPrice() == null) {
+                fallbackOption.setPrice(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+            }
+            if (fallbackOption.getEstimatedDaysMin() == null) {
+                fallbackOption.setEstimatedDaysMin(1);
+            }
+            if (fallbackOption.getEstimatedDaysMax() == null || fallbackOption.getEstimatedDaysMax() < fallbackOption.getEstimatedDaysMin()) {
+                fallbackOption.setEstimatedDaysMax(fallbackOption.getEstimatedDaysMin());
+            }
+            deliveryOptionRepository.save(fallbackOption);
+            return;
+        }
+
+        deliveryOptionRepository.save(defaultDeliveryOption(
+                "Standard Delivery",
+                "Delivered within 3-5 business days.",
+                BigDecimal.valueOf(4.99),
+                3,
+                5));
+        deliveryOptionRepository.save(defaultDeliveryOption(
+                "Express Delivery",
+                "Delivered within 1-2 business days.",
+                BigDecimal.valueOf(9.99),
+                1,
+                2));
+    }
+
+    private DeliveryOption defaultDeliveryOption(
+            String name,
+            String description,
+            BigDecimal price,
+            int estimatedDaysMin,
+            int estimatedDaysMax) {
+        DeliveryOption option = new DeliveryOption();
+        option.setName(name);
+        option.setDescription(description);
+        option.setPrice(price.setScale(2, RoundingMode.HALF_UP));
+        option.setEstimatedDaysMin(estimatedDaysMin);
+        option.setEstimatedDaysMax(estimatedDaysMax);
+        option.setActive(true);
+        return option;
     }
 
     private void synchronizeExistingProducts(Map<String, Brand> brands) {

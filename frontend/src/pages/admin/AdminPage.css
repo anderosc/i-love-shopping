@@ -1,0 +1,351 @@
+.admin-page {
+  min-height: calc(100vh - 82px);
+  padding: 32px clamp(16px, 4vw, 48px) 56px;
+  background:
+    radial-gradient(circle at top left, rgba(14, 165, 233, 0.16), transparent 28%),
+    linear-gradient(180deg, #fff8ef 0%, #f8fafc 100%);
+}
+
+.admin-shell {
+  max-width: 1280px;
+  margin: 0 auto;
+  display: grid;
+  gap: 24px;
+}
+
+.admin-hero,
+.admin-card {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  border-radius: 24px;
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.08);
+}
+
+.admin-hero {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  align-items: flex-end;
+  padding: 32px;
+}
+
+.admin-kicker {
+  margin: 0 0 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #9a3412;
+}
+
+.admin-hero h1,
+.admin-card h2 {
+  margin: 0;
+  color: #111827;
+}
+
+.admin-hero p,
+.admin-card p {
+  color: #475569;
+}
+
+.admin-hero-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(120px, 1fr));
+  gap: 14px;
+}
+
+.admin-hero-stats div {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fef3c7 0%, #fff 100%);
+}
+
+.admin-hero-stats strong {
+  font-size: 1.8rem;
+  color: #9a3412;
+}
+
+.admin-banner {
+  padding: 14px 18px;
+  border-radius: 16px;
+  font-weight: 600;
+}
+
+.admin-banner-error {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.admin-banner-success {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.admin-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 1.15fr;
+  gap: 24px;
+}
+
+.admin-card,
+.admin-users-card {
+  padding: 24px;
+}
+
+.admin-card-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+  margin-bottom: 18px;
+}
+
+.admin-form,
+.admin-list,
+.admin-user-grid,
+.admin-role-list {
+  display: grid;
+  gap: 14px;
+}
+
+.admin-form label,
+.admin-order-card label {
+  display: grid;
+  gap: 8px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.admin-form input,
+.admin-form textarea,
+.admin-form select,
+.admin-order-card input,
+.admin-order-card select {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 14px;
+  border: 1px solid #cbd5e1;
+  padding: 12px 14px;
+  background: #fff;
+  color: #111827;
+  font: inherit;
+}
+
+.admin-form-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admin-form-row-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.admin-form-row-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.admin-order-card .admin-form-row {
+  grid-template-columns: 220px minmax(0, 1fr);
+}
+
+.admin-grow {
+  grid-column: auto;
+}
+
+.admin-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.admin-checkbox-inline {
+  margin-top: 34px;
+}
+
+.admin-actions-row,
+.admin-inline-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.admin-primary-btn,
+.admin-secondary-btn,
+.admin-danger-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 11px 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, opacity 0.2s ease;
+}
+
+.admin-primary-btn {
+  background: linear-gradient(135deg, #0f4c5c 0%, #14532d 100%);
+  color: #fff;
+}
+
+.admin-secondary-btn {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.admin-danger-btn {
+  background: #7f1d1d;
+  color: #fff;
+}
+
+.admin-primary-btn:disabled,
+.admin-secondary-btn:disabled,
+.admin-danger-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.admin-list-item,
+.admin-order-card,
+.admin-user-card,
+.admin-review-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  padding: 16px;
+  background: linear-gradient(180deg, #fff 0%, #f8fafc 100%);
+}
+
+.admin-list-item p,
+.admin-order-head p,
+.admin-user-head p {
+  margin: 6px 0 0;
+}
+
+.admin-order-head,
+.admin-user-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.admin-order-meta {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  color: #475569;
+}
+
+.admin-status-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.admin-status-chip.active {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.admin-status-chip.inactive {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.admin-user-grid {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.admin-grid-products {
+  grid-template-columns: 1.15fr 0.85fr;
+}
+
+.admin-list-scrollable {
+  max-height: 420px;
+  overflow: auto;
+}
+
+.admin-empty-state {
+  padding: 16px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  color: #64748b;
+}
+
+.admin-error-report {
+  margin: 10px 0 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: #fff7ed;
+  color: #7c2d12;
+  white-space: pre-wrap;
+  font: 0.82rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.admin-review-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+
+.admin-review-head p,
+.admin-review-body {
+  margin: 0;
+}
+
+.admin-review-body {
+  color: #334155;
+  line-height: 1.6;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 1024px) {
+  .admin-grid,
+  .admin-grid-products {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-hero {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+@media (max-width: 768px) {
+  .admin-page {
+    padding: 20px 16px 40px;
+  }
+
+  .admin-hero,
+  .admin-card,
+  .admin-users-card {
+    padding: 18px;
+  }
+
+  .admin-form-row,
+  .admin-form-row-2,
+  .admin-form-row-3,
+  .admin-order-card .admin-form-row,
+  .admin-hero-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-order-head,
+  .admin-user-head,
+  .admin-review-head {
+    flex-direction: column;
+  }
+
+  .admin-order-meta {
+    justify-items: start;
+  }
+}

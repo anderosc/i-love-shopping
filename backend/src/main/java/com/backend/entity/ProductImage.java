@@ -37,6 +37,15 @@ public class ProductImage {
     @Column(name = "image_url", nullable = false, columnDefinition = "text")
     private String imageUrl;
 
+    @Column(name = "thumbnail_url", columnDefinition = "text")
+    private String thumbnailUrl;
+
+    @Column(name = "medium_url", columnDefinition = "text")
+    private String mediumUrl;
+
+    @Column(name = "large_url", columnDefinition = "text")
+    private String largeUrl;
+
     @Column(name = "alt_text", length = 255)
     private String altText;
 

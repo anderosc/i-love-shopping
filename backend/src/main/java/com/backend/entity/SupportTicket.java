@@ -3,6 +3,7 @@ package com.backend.entity;
 import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -19,6 +20,8 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+
+import com.backend.entity.converter.EncryptedStringConverter;
 
 @Entity
 @Table(name = "support_tickets", indexes = {
@@ -43,12 +46,15 @@ public class SupportTicket {
     @JoinColumn(name = "order_id")
     private Order order;
 
-    @Column(nullable = false, length = 320)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(nullable = false, length = 320, columnDefinition = "text")
     private String email;
 
-    @Column(nullable = false, length = 255)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(nullable = false, length = 255, columnDefinition = "text")
     private String subject;
 
+    @Convert(converter = EncryptedStringConverter.class)
     @Column(nullable = false, columnDefinition = "text")
     private String message;
 

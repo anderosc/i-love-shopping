@@ -1,0 +1,147 @@
+.support-page {
+  min-height: calc(100vh - 82px);
+  padding: 32px clamp(16px, 4vw, 48px) 56px;
+  background:
+    radial-gradient(circle at top left, rgba(15, 76, 92, 0.14), transparent 28%),
+    linear-gradient(180deg, #fffaf4 0%, #f8fafc 100%);
+}
+
+.support-shell {
+  max-width: 1080px;
+  margin: 0 auto;
+  display: grid;
+  gap: 24px;
+  text-align: left;
+}
+
+.support-hero,
+.support-form-card {
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid #e5e7eb;
+  border-radius: 24px;
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.08);
+}
+
+.support-hero {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 24px;
+  padding: 32px;
+}
+
+.support-kicker {
+  margin: 0 0 8px;
+  color: #9a3412;
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 800;
+}
+
+.support-hero h1,
+.support-form-header h2 {
+  margin: 0;
+  color: #111827;
+}
+
+.support-hero p,
+.support-form-header p,
+.support-hero-card p {
+  color: #475569;
+  line-height: 1.65;
+}
+
+.support-hero-card {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 20px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #eff6ff 0%, #ffffff 100%);
+  border: 1px solid #dbeafe;
+}
+
+.support-hero-card a {
+  width: fit-content;
+  color: #0f4c5c;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.support-form-card {
+  padding: 28px;
+}
+
+.support-form {
+  display: grid;
+  gap: 16px;
+}
+
+.support-form label {
+  display: grid;
+  gap: 8px;
+  color: #111827;
+  font-weight: 600;
+}
+
+.support-form input,
+.support-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #cbd5e1;
+  border-radius: 14px;
+  padding: 12px 14px;
+  color: #111827;
+  font: inherit;
+  background: #ffffff;
+}
+
+.support-form textarea {
+  resize: vertical;
+  min-height: 160px;
+}
+
+.support-error,
+.support-success {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-weight: 600;
+}
+
+.support-error {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.support-success {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.support-submit-btn {
+  width: fit-content;
+  border: none;
+  border-radius: 999px;
+  padding: 13px 18px;
+  background: #0f4c5c;
+  color: #ffffff;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.support-submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 840px) {
+  .support-hero {
+    grid-template-columns: 1fr;
+    padding: 20px;
+  }
+
+  .support-form-card {
+    padding: 20px;
+  }
+}

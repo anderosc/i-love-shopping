@@ -1,23 +1,48 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { getCategories, getProductById, getProductBySlug, getProductImagesByProductId } from '../../api/catalogApi'
+import { getCategories, getProductById, getProductBySlug, getProductImages, getProductImagesByProductId, getProductReviews, getProducts, markReviewHelpful, submitProductReview } from '../../api/catalogApi'
 import { mediaUrl } from '../../config/apiconfig'
+import { useAuth } from '../../context/useAuth'
 import { useCart } from '../../context/useCart'
-import type { Category, Product, ProductImage } from '../../types/catalog'
+import type { Category, Product, ProductImage, Review } from '../../types/catalog'
 import './ProductPage.css'
 
 export default function ProductPage() {
   const { id } = useParams<{ id: string }>()
+  const { token, isAuthenticated, authReady } = useAuth()
   const { cart, addItem } = useCart()
   const [product, setProduct] = useState<Product | null>(null)
   const [category, setCategory] = useState<Category | null>(null)
   const [images, setImages] = useState<ProductImage[]>([])
+  const [reviews, setReviews] = useState<Review[]>([])
+  const [relatedProducts, setRelatedProducts] = useState<Product[]>([])
+  const [relatedImages, setRelatedImages] = useState<Record<number, string>>({})
+  const [averageRating, setAverageRating] = useState<number | null>(null)
+  const [reviewCount, setReviewCount] = useState(0)
+  const [canReview, setCanReview] = useState(false)
+  const [reviewRating, setReviewRating] = useState(5)
+  const [reviewBody, setReviewBody] = useState('')
+  const [reviewSubmitting, setReviewSubmitting] = useState(false)
+  const [reviewError, setReviewError] = useState<string | null>(null)
+  const [reviewMessage, setReviewMessage] = useState<string | null>(null)
+  const [helpfulVoteId, setHelpfulVoteId] = useState<number | null>(null)
   const [selectedImage, setSelectedImage] = useState<string>('')
   const [quantity, setQuantity] = useState(1)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [addedMessage, setAddedMessage] = useState<string | null>(null)
   const [cartError, setCartError] = useState<string | null>(null)
+
+  const reviewSummary = useMemo(() => {
+    if (reviewCount <= 0 || averageRating === null) {
+      return 'No reviews yet'
+    }
+
+    return `${averageRating.toFixed(1)} / 5.0 from ${reviewCount} review${reviewCount === 1 ? '' : 's'}`
+  }, [averageRating, reviewCount])
+
+  const productCardImage = (candidate: Product) =>
+    relatedImages[candidate.id] || `https://picsum.photos/seed/${candidate.slug}/600/600`
 
   useEffect(() => {
     if (!id) return
@@ -43,18 +68,45 @@ export default function ProductPage() {
 
         setProduct(prod)
 
-        const [categoriesData, imagesData] = await Promise.all([
+        const [categoriesData, imagesData, allImagesData, categoryProducts, brandProducts] = await Promise.all([
           getCategories().catch(() => [] as Category[]),
           getProductImagesByProductId(prod.id).catch(() => [] as ProductImage[]),
+          getProductImages().catch(() => [] as ProductImage[]),
+          getProducts({ categoryId: prod.categoryId, sortBy: 'rating', sortDirection: 'desc' }).catch(() => [] as Product[]),
+          prod.brand ? getProducts({ brand: prod.brand, sortBy: 'rating', sortDirection: 'desc' }).catch(() => [] as Product[]) : Promise.resolve([] as Product[]),
         ])
+        const reviewsData = await getProductReviews(prod.id).catch(() => null)
 
         const matchedCategory = categoriesData.find((c) => c.id === prod.categoryId) || null
         setCategory(matchedCategory)
         setImages(imagesData)
+        setReviews(reviewsData?.reviews ?? [])
+        setAverageRating(reviewsData?.averageRating ?? Number(prod.rating ?? 0))
+        setReviewCount(reviewsData?.reviewCount ?? 0)
+        setCanReview(Boolean(reviewsData?.canReview))
+        setReviewRating(5)
+        setReviewBody('')
+        setReviewError(null)
+        setReviewMessage(null)
+
+        const relatedCandidates = [...categoryProducts, ...brandProducts]
+          .filter((candidate) => candidate.id !== prod.id && candidate.active)
+          .filter((candidate, index, array) => array.findIndex((item) => item.id === candidate.id) === index)
+          .sort((left, right) => Number(right.rating ?? 0) - Number(left.rating ?? 0) || Number(left.price) - Number(right.price))
+          .slice(0, 4)
+        setRelatedProducts(relatedCandidates)
+
+        const relatedImageMap: Record<number, string> = {}
+        for (const image of allImagesData) {
+          if ((image.primaryImage || !relatedImageMap[image.productId]) && relatedCandidates.some((productItem) => productItem.id === image.productId)) {
+            relatedImageMap[image.productId] = mediaUrl(image.mediumUrl || image.imageUrl) || ''
+          }
+        }
+        setRelatedImages(relatedImageMap)
 
         const defaultImg =
-          mediaUrl(imagesData.find((img) => img.primaryImage)?.imageUrl) ||
-          mediaUrl(imagesData[0]?.imageUrl) ||
+          mediaUrl(imagesData.find((img) => img.primaryImage)?.largeUrl || imagesData.find((img) => img.primaryImage)?.imageUrl) ||
+          mediaUrl(imagesData[0]?.largeUrl || imagesData[0]?.imageUrl) ||
           `https://picsum.photos/seed/${prod.slug}/600/600`
         setSelectedImage(defaultImg)
       } catch (err) {
@@ -66,6 +118,28 @@ export default function ProductPage() {
 
     void loadProduct()
   }, [id])
+
+  useEffect(() => {
+    if (!product || !authReady) {
+      return
+    }
+
+    if (!isAuthenticated) {
+      setCanReview(false)
+      return
+    }
+
+    void getProductReviews(product.id)
+      .then((data) => {
+        setReviews(data.reviews)
+        setAverageRating(data.averageRating)
+        setReviewCount(data.reviewCount)
+        setCanReview(data.canReview)
+      })
+      .catch(() => {
+        setCanReview(false)
+      })
+  }, [authReady, isAuthenticated, product])
 
   const cartQuantityForProduct = product
     ? cart.items.find((item) => item.productId === product.id)?.quantity ?? 0
@@ -98,6 +172,49 @@ export default function ProductPage() {
         setCartError(err instanceof Error ? err.message : 'Could not add the item to the cart.')
       })
   }
+
+    const handleReviewSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+      event.preventDefault()
+      if (!product) return
+
+      setReviewSubmitting(true)
+      setReviewError(null)
+      setReviewMessage(null)
+
+      try {
+        const createdReview = await submitProductReview(token, product.id, {
+          rating: reviewRating,
+          body: reviewBody,
+        })
+        setReviews((current) => [createdReview, ...current])
+        setCanReview(false)
+        setReviewBody('')
+        setReviewRating(5)
+        setReviewMessage('Your review has been posted.')
+        const refreshed = await getProductReviews(product.id)
+        setAverageRating(refreshed.averageRating)
+        setReviewCount(refreshed.reviewCount)
+        setReviews(refreshed.reviews)
+        setCanReview(refreshed.canReview)
+      } catch (err) {
+        setReviewError(err instanceof Error ? err.message : 'Could not submit the review.')
+      } finally {
+        setReviewSubmitting(false)
+      }
+    }
+
+    const handleHelpfulVote = async (review: Review) => {
+      if (!product) return
+      setHelpfulVoteId(review.id)
+      try {
+        const updated = await markReviewHelpful(token, product.id, review.id)
+        setReviews((current) => current.map((item) => (item.id === updated.id ? updated : item)).sort((left, right) => right.helpfulVotes - left.helpfulVotes || new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime()))
+      } catch (err) {
+        setReviewError(err instanceof Error ? err.message : 'Could not update the helpful vote.')
+      } finally {
+        setHelpfulVoteId(null)
+      }
+    }
 
   return (
     <main className="product-page">
@@ -153,10 +270,10 @@ export default function ProductPage() {
                       <button
                         key={img.id}
                         type="button"
-                        className={`product-thumb-btn ${selectedImage === img.imageUrl ? 'active' : ''}`}
-                        onClick={() => setSelectedImage(img.imageUrl)}
+                        className={`product-thumb-btn ${selectedImage === (mediaUrl(img.largeUrl || img.imageUrl) || img.imageUrl) ? 'active' : ''}`}
+                        onClick={() => setSelectedImage(mediaUrl(img.largeUrl || img.imageUrl) || img.imageUrl)}
                       >
-                        <img src={mediaUrl(img.imageUrl)} alt={img.altText || product.name} />
+                        <img src={mediaUrl(img.thumbnailUrl || img.imageUrl)} alt={img.altText || product.name} />
                       </button>
                     ))}
                   </div>
@@ -273,7 +390,7 @@ export default function ProductPage() {
                 {product.rating !== null && product.rating !== undefined && (
                   <div className="spec-item">
                     <span className="spec-label">Customer Rating</span>
-                    <span className="spec-value">⭐ {Number(product.rating).toFixed(1)} / 5.0</span>
+                    <span className="spec-value">⭐ {reviewSummary}</span>
                   </div>
                 )}
                 <div className="spec-item">
@@ -281,6 +398,136 @@ export default function ProductPage() {
                   <span className="spec-value">{product.active ? 'Available' : 'Unavailable'}</span>
                 </div>
               </div>
+            </section>
+
+            <section className="product-reviews-section">
+              <div className="product-reviews-header">
+                <div>
+                  <h2>Reviews</h2>
+                  <p>{reviewSummary}</p>
+                </div>
+                <span className="product-reviews-badge">{reviewCount} total</span>
+              </div>
+
+              {authReady && isAuthenticated && canReview && (
+                <form className="product-review-form" onSubmit={handleReviewSubmit}>
+                  <h3>Write a review</h3>
+                  <label>
+                    Rating
+                    <select value={reviewRating} onChange={(event) => setReviewRating(Number(event.target.value))}>
+                      {[5, 4, 3, 2, 1].map((value) => (
+                        <option key={value} value={value}>
+                          {value} star{value === 1 ? '' : 's'}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Review text
+                    <textarea
+                      value={reviewBody}
+                      onChange={(event) => setReviewBody(event.target.value)}
+                      rows={5}
+                      maxLength={2000}
+                      placeholder="Tell other shoppers about fit, quality, delivery, or anything else helpful."
+                    />
+                  </label>
+                  <button type="submit" className="add-cart-primary-btn" disabled={reviewSubmitting || !reviewBody.trim()}>
+                    {reviewSubmitting ? 'Posting review...' : 'Submit review'}
+                  </button>
+                  {reviewError && <div className="cart-error-message">{reviewError}</div>}
+                  {reviewMessage && <div className="success-message">{reviewMessage}</div>}
+                </form>
+              )}
+
+              {authReady && isAuthenticated && !canReview && (
+                <div className="product-review-note">
+                  You can leave a review after purchasing this product.
+                </div>
+              )}
+
+              {!isAuthenticated && (
+                <div className="product-review-note">
+                  Sign in to submit a review. Reviews are still visible below.
+                </div>
+              )}
+
+              <div className="product-review-list">
+                {reviews.length === 0 ? (
+                  <div className="product-review-empty">No reviews yet.</div>
+                ) : (
+                  reviews.map((review) => (
+                    <article key={review.id} className="product-review-card">
+                      <div className="product-review-card-header">
+                        <div>
+                          <strong>{review.reviewerName}</strong>
+                          <div className="product-review-stars">{'⭐'.repeat(review.rating)}</div>
+                        </div>
+                        <span>{new Date(review.createdAt).toLocaleDateString()}</span>
+                      </div>
+                      <p>{review.body}</p>
+                      <button
+                        type="button"
+                        className="product-review-helpful-btn"
+                        onClick={() => void handleHelpfulVote(review)}
+                        disabled={helpfulVoteId === review.id}
+                      >
+                        Helpful {review.helpfulVotes > 0 ? `(${review.helpfulVotes})` : ''}
+                      </button>
+                    </article>
+                  ))
+                )}
+              </div>
+            </section>
+
+            <section className="product-related-section">
+              <div className="product-related-header">
+                <div>
+                  <h2>Related and Recommended</h2>
+                  <p>More products selected from the same collection and brand profile.</p>
+                </div>
+                <Link to="/shop" className="product-related-link">
+                  Browse all products
+                </Link>
+              </div>
+
+              {relatedProducts.length === 0 ? (
+                <div className="product-related-empty">
+                  Recommendations will appear here as the catalog grows.
+                </div>
+              ) : (
+                <div className="product-related-grid">
+                  {relatedProducts.map((candidate) => (
+                    <article key={candidate.id} className="product-related-card">
+                      <Link to={`/products/${candidate.slug}`} className="product-related-image-link">
+                        <img
+                          src={productCardImage(candidate)}
+                          alt={candidate.name}
+                          onError={(event) => {
+                            ;(event.target as HTMLImageElement).src = `https://picsum.photos/seed/${candidate.slug}/600/600`
+                          }}
+                        />
+                      </Link>
+                      <div className="product-related-body">
+                        <div className="product-related-meta">
+                          <span>{candidate.brand || 'Recommended pick'}</span>
+                          <span>⭐ {Number(candidate.rating ?? 0).toFixed(1)}</span>
+                        </div>
+                        <h3>
+                          <Link to={`/products/${candidate.slug}`}>{candidate.name}</Link>
+                        </h3>
+                        <p>{candidate.description || 'Explore another strong match from this catalog.'}</p>
+                        <div className="product-related-footer">
+                          <strong>${Number(candidate.price).toFixed(2)}</strong>
+                          <Link to={`/products/${candidate.slug}`} className="product-related-cta">
+                            View product
+                          </Link>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
             </section>
           </>
         )}

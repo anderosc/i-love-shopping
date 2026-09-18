@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import Button from '../../components/button/Button'
 import { cancelOrder, getOrder, listOrders } from '../../api/orderApi'
 import { useAuth } from '../../context/useAuth'
-import type { OrderDetails, OrderFilters, OrderStatus, OrderSummary } from '../../types/order'
+import type { OrderDetails, OrderFilters, OrderSortBy, OrderStatus, OrderSummary, SortDirection } from '../../types/order'
 import './OrdersPage.css'
 
 const orderStatuses: Array<{ value: OrderStatus; label: string }> = [
@@ -51,8 +51,8 @@ function formatPaymentReference(reference: string | null, fallback: string) {
 
 export default function OrdersPage() {
   const { token } = useAuth()
-  const [filters, setFilters] = useState<OrderFilters>({ status: '', fromDate: '', toDate: '' })
-  const [appliedFilters, setAppliedFilters] = useState<OrderFilters>({ status: '', fromDate: '', toDate: '' })
+  const [filters, setFilters] = useState<OrderFilters>({ status: '', fromDate: '', toDate: '', sortBy: 'date', sortDirection: 'desc' })
+  const [appliedFilters, setAppliedFilters] = useState<OrderFilters>({ status: '', fromDate: '', toDate: '', sortBy: 'date', sortDirection: 'desc' })
   const [orders, setOrders] = useState<OrderSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -196,13 +196,37 @@ export default function OrdersPage() {
             />
           </label>
 
+          <label className="form-field" htmlFor="order-sort-by">
+            Sort by
+            <select
+              id="order-sort-by"
+              value={filters.sortBy ?? 'date'}
+              onChange={(event) => setFilters((current) => ({ ...current, sortBy: event.target.value as OrderSortBy }))}
+            >
+              <option value="date">Date</option>
+              <option value="status">Status</option>
+            </select>
+          </label>
+
+          <label className="form-field" htmlFor="order-sort-direction">
+            Direction
+            <select
+              id="order-sort-direction"
+              value={filters.sortDirection ?? 'desc'}
+              onChange={(event) => setFilters((current) => ({ ...current, sortDirection: event.target.value as SortDirection }))}
+            >
+              <option value="desc">Descending</option>
+              <option value="asc">Ascending</option>
+            </select>
+          </label>
+
           <div className="orders-filter-actions">
             <Button type="submit">Apply filters</Button>
             <Button
               type="button"
               variant="secondary"
               onClick={() => {
-                const clearedFilters: OrderFilters = { status: '', fromDate: '', toDate: '' }
+                const clearedFilters: OrderFilters = { status: '', fromDate: '', toDate: '', sortBy: 'date', sortDirection: 'desc' }
                 setFilters(clearedFilters)
                 setAppliedFilters(clearedFilters)
               }}

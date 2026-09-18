@@ -48,8 +48,31 @@ export interface ProductImage {
   id: number
   productId: number
   imageUrl: string
+  thumbnailUrl: string
+  mediumUrl: string
+  largeUrl: string
   altText: string | null
   sortOrder: number
   primaryImage: boolean
   createdAt?: string
+}
+
+export interface Review {
+  id: number
+  productId: number
+  userId: number
+  reviewerName: string
+  rating: number
+  body: string
+  helpfulVotes: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ProductReviews {
+  productId: number
+  averageRating: number
+  reviewCount: number
+  canReview: boolean
+  reviews: Review[]
 }

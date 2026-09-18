@@ -3,6 +3,7 @@ package com.backend.entity;
 import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -17,6 +18,8 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+
+import com.backend.entity.converter.EncryptedStringConverter;
 
 @Entity
 @Table(
@@ -36,34 +39,44 @@ public class Address {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    @Column(name = "first_name", nullable = false, length = 100)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "first_name", nullable = false, columnDefinition = "text")
     private String firstName;
 
-    @Column(name = "last_name", nullable = false, length = 100)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "last_name", nullable = false, columnDefinition = "text")
     private String lastName;
 
-    @Column(name = "company_name", length = 200)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "company_name", columnDefinition = "text")
     private String companyName;
 
-    @Column(name = "address_line_1", nullable = false, length = 255)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "address_line_1", nullable = false, columnDefinition = "text")
     private String addressLine1;
 
-    @Column(name = "address_line_2", length = 255)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "address_line_2", columnDefinition = "text")
     private String addressLine2;
 
-    @Column(nullable = false, length = 100)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(nullable = false, columnDefinition = "text")
     private String city;
 
-    @Column(length = 100)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(columnDefinition = "text")
     private String state;
 
-    @Column(name = "postal_code", nullable = false, length = 30)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "postal_code", nullable = false, columnDefinition = "text")
     private String postalCode;
 
-    @Column(name = "country_code", nullable = false, length = 2)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "country_code", nullable = false, columnDefinition = "text")
     private String countryCode;
 
-    @Column(length = 50)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(columnDefinition = "text")
     private String phone;
 
     @Column(name = "is_default_shipping", nullable = false, columnDefinition = "boolean default false")

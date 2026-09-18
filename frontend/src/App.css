@@ -576,6 +576,25 @@ button:disabled {
     gap: 18px;
   }
 
+  @media (max-width: 1024px) {
+    .top-bar-inner {
+      width: min(calc(100% - 32px), 1126px);
+      gap: 20px;
+    }
+
+    .top-bar-content {
+      gap: 20px;
+    }
+
+    .main-nav {
+      gap: 18px;
+    }
+
+    .account-actions {
+      gap: 12px;
+    }
+  }
+
   .secondary-button {
     background: #0f4c5c;
     border-radius: 10px;
@@ -637,5 +656,18 @@ button:disabled {
 
     .secondary-button {
       text-align: center;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .top-bar-inner {
+      width: min(100% - 20px, 1126px);
+      gap: 12px;
+    }
+
+    .brand {
+      white-space: normal;
+      max-width: 160px;
+      line-height: 1.15;
     }
   }

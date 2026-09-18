@@ -8,6 +8,7 @@ import './ShopPage.css'
 
 export default function ShopPage() {
   const { addItem } = useCart()
+  const productsPerPage = 8
   const [categories, setCategories] = useState<Category[]>([])
   const [brands, setBrands] = useState<Brand[]>([])
   const [products, setProducts] = useState<Product[]>([])
@@ -20,6 +21,7 @@ export default function ShopPage() {
   const [maxPrice, setMaxPrice] = useState<string>('')
   const [inStockOnly, setInStockOnly] = useState<boolean>(false)
   const [sortBy, setSortBy] = useState<string>('relevance')
+  const [currentPage, setCurrentPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [addingProductId, setAddingProductId] = useState<number | null>(null)
@@ -94,7 +96,7 @@ export default function ShopPage() {
       const imageMap: Record<string, string> = {}
       for (const img of imagesData) {
         if (img.primaryImage || !imageMap[img.productId]) {
-          imageMap[img.productId] = mediaUrl(img.imageUrl) || ''
+          imageMap[img.productId] = mediaUrl(img.mediumUrl || img.imageUrl) || ''
         }
       }
       setImages(imageMap)
@@ -110,6 +112,10 @@ export default function ShopPage() {
       void loadData()
     }, 200)
     return () => clearTimeout(timer)
+  }, [selectedCategoryId, searchQuery, selectedBrand, minPrice, maxPrice, inStockOnly, sortBy])
+
+  useEffect(() => {
+    setCurrentPage(1)
   }, [selectedCategoryId, searchQuery, selectedBrand, minPrice, maxPrice, inStockOnly, sortBy])
 
   const parentCategories = useMemo(() => {
@@ -140,6 +146,20 @@ export default function ShopPage() {
     }
     return map
   }, [categories])
+
+  const totalPages = Math.max(1, Math.ceil(products.length / productsPerPage))
+
+  const paginatedProducts = useMemo(() => {
+    const startIndex = (currentPage - 1) * productsPerPage
+    return products.slice(startIndex, startIndex + productsPerPage)
+  }, [currentPage, products])
+
+  const visibleResultStart = products.length === 0 ? 0 : (currentPage - 1) * productsPerPage + 1
+  const visibleResultEnd = Math.min(currentPage * productsPerPage, products.length)
+
+  const pageNumbers = useMemo(() => {
+    return Array.from({ length: totalPages }, (_, index) => index + 1)
+  }, [totalPages])
 
   const clearFilters = () => {
     setSelectedCategoryId(null)
@@ -323,6 +343,13 @@ export default function ShopPage() {
               </div>
             </div>
 
+            {!loading && !error && products.length > 0 && (
+              <p className="products-results-copy">
+                Showing {visibleResultStart}-{visibleResultEnd} of {products.length} result{products.length === 1 ? '' : 's'}
+                {searchQuery.trim() ? ` for "${searchQuery.trim()}"` : ''}.
+              </p>
+            )}
+
             {loading ? (
               <div className="shop-status-box">
                 <h3>Loading products...</h3>
@@ -345,8 +372,9 @@ export default function ShopPage() {
                 </button>
               </div>
             ) : (
-              <div className="products-grid">
-                {products.map((product) => {
+              <>
+                <div className="products-grid">
+                  {paginatedProducts.map((product) => {
                   const imageUrl = images[product.id] || `https://picsum.photos/seed/${product.slug}/600/600`
                   const categoryName = categoryMap.get(product.categoryId) || 'Product'
 
@@ -410,7 +438,42 @@ export default function ShopPage() {
                     </article>
                   )
                 })}
-              </div>
+                </div>
+
+                {totalPages > 1 && (
+                  <nav className="products-pagination" aria-label="Product pagination">
+                    <button
+                      type="button"
+                      className="pagination-btn"
+                      disabled={currentPage === 1}
+                      onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                    >
+                      Previous
+                    </button>
+                    <div className="pagination-pages">
+                      {pageNumbers.map((pageNumber) => (
+                        <button
+                          key={pageNumber}
+                          type="button"
+                          className={`pagination-btn ${currentPage === pageNumber ? 'active' : ''}`}
+                          onClick={() => setCurrentPage(pageNumber)}
+                          aria-current={currentPage === pageNumber ? 'page' : undefined}
+                        >
+                          {pageNumber}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      className="pagination-btn"
+                      disabled={currentPage === totalPages}
+                      onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
+                    >
+                      Next
+                    </button>
+                  </nav>
+                )}
+              </>
             )}
           </section>
         </div>

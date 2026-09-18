@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -13,9 +14,15 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OneToOne;
+import jakarta.persistence.Convert;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
+
+import com.backend.entity.converter.EncryptedStringConverter;
+import com.backend.security.SensitiveLookupHash;
 
 @Entity
 @Table(name = "users")
@@ -26,8 +33,12 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "email", nullable = false, columnDefinition = "text")
     private String email;
+
+    @Column(name = "email_hash", nullable = false, unique = true, length = 44)
+    private String emailHash;
 
      @Column(name = "password")
     private String password;
@@ -35,16 +46,23 @@ public class User {
     @Column(name = "provider")
     private String provider;
 
-    @Column(name = "provider_subject")
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "provider_subject", columnDefinition = "text")
     private String providerSubject;
 
-    @Column(name = "first_name")
+    @Column(name = "provider_subject_hash", length = 44)
+    private String providerSubjectHash;
+
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "first_name", columnDefinition = "text")
     private String firstName;
 
-    @Column(name = "last_name")
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "last_name", columnDefinition = "text")
     private String lastName;
 
-    @Column(name = "phone_number")
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "phone_number", columnDefinition = "text")
     private String phoneNumber;
 
     @Column(name = "enabled")
@@ -80,6 +98,20 @@ public class User {
         this.lastName = lastName;
         this.email = email;
         this.providerSubject = providerSubject;
+    }
+
+    @PrePersist
+    @PreUpdate
+    protected void updateLookupHashes() {
+        emailHash = SensitiveLookupHash.hash(normalizeEmail(email));
+        providerSubjectHash = SensitiveLookupHash.hash(providerSubject);
+    }
+
+    private String normalizeEmail(String value) {
+        if (value == null) {
+            return null;
+        }
+        return value.trim().toLowerCase(java.util.Locale.ROOT);
     }
     
 

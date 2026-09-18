@@ -1,6 +1,9 @@
 package com.backend.service;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
@@ -71,8 +74,7 @@ public class PaymentStatusConsumer {
             return;
         }
 
-        Payment payment = paymentRepository.findByProviderAndProviderPaymentId(
-                        PaymentProvider.STRIPE, order.getPaymentReference())
+        Payment payment = paymentRepository.findTopByOrderIdOrderByCreatedAtDesc(order.getId())
                 .orElseThrow(() -> new AmqpRejectAndDontRequeueException("Payment not found for order."));
         payment.setStatus(paymentStatus.status());
         payment.setProcessedAt(java.time.LocalDateTime.now());
@@ -98,13 +100,38 @@ public class PaymentStatusConsumer {
         }
 
         if (paymentStatus.status() == PaymentStatus.SUCCESSFUL) {
-            for (OrderItem item : orderItemRepository.findByOrderIdOrderByIdAsc(order.getId())) {
-                Product product = item.getProduct();
-                if (product.getStockQuantity() < item.getQuantity()) {
+            List<OrderItem> orderItems = orderItemRepository.findByOrderIdOrderByIdAsc(order.getId());
+            List<Long> productIds = orderItems.stream().map(item -> item.getProduct().getId()).toList();
+            List<Product> lockedProducts = productRepository.findAllByIdInOrderByIdAscForUpdate(productIds);
+            if (lockedProducts.size() != productIds.size()) {
+                transitionStatus(order, OrderStatus.PAYMENT_FAILED, "Payment failed because one or more products are unavailable.");
+                payment.setStatus(PaymentStatus.FAILED);
+                if (payment.getFailureCode() == null || payment.getFailureCode().isBlank()) {
+                    payment.setFailureCode("product_unavailable");
+                }
+                if (payment.getFailureMessage() == null || payment.getFailureMessage().isBlank()) {
+                    payment.setFailureMessage("One or more products could not be locked for inventory processing.");
+                }
+                orderRepository.save(order);
+                paymentRepository.save(payment);
+                eventPublisher.publishEvent(new OrderConfirmationEmailRequested(MailBody.paymentFailed(order)));
+                return;
+            }
+
+            Map<Long, Product> productById = lockedProducts.stream()
+                    .collect(Collectors.toMap(Product::getId, product -> product));
+
+            for (OrderItem item : orderItems) {
+                Product product = productById.get(item.getProduct().getId());
+                if (product == null || product.getStockQuantity() < item.getQuantity()) {
                     transitionStatus(order, OrderStatus.PAYMENT_FAILED, "Payment failed because inventory is unavailable.");
                     payment.setStatus(PaymentStatus.FAILED);
-                    payment.setFailureCode("inventory_unavailable");
-                    payment.setFailureMessage("One or more order items are no longer in stock.");
+                    if (payment.getFailureCode() == null || payment.getFailureCode().isBlank()) {
+                        payment.setFailureCode("inventory_unavailable");
+                    }
+                    if (payment.getFailureMessage() == null || payment.getFailureMessage().isBlank()) {
+                        payment.setFailureMessage("One or more order items are no longer in stock.");
+                    }
                     orderRepository.save(order);
                     paymentRepository.save(payment);
                     eventPublisher.publishEvent(new OrderConfirmationEmailRequested(
@@ -113,8 +140,8 @@ public class PaymentStatusConsumer {
                 }
             }
 
-            for (OrderItem item : orderItemRepository.findByOrderIdOrderByIdAsc(order.getId())) {
-                Product product = item.getProduct();
+            for (OrderItem item : orderItems) {
+                Product product = productById.get(item.getProduct().getId());
                 product.setStockQuantity(product.getStockQuantity() - item.getQuantity());
                 productRepository.save(product);
             }
@@ -122,11 +149,18 @@ public class PaymentStatusConsumer {
             order.setPlacedAt(java.time.LocalDateTime.now());
             cartService.clearUserCart(order.getUser());
             eventPublisher.publishEvent(new OrderConfirmationEmailRequested(
-                    MailBody.orderConfirmation(order, orderItemRepository.findByOrderIdOrderByIdAsc(order.getId()))));
+                    MailBody.orderConfirmation(order, orderItems)));
         } else {
-            transitionStatus(order, OrderStatus.PAYMENT_FAILED, "Payment processing failed.");
-            payment.setFailureCode("payment_failed");
-            payment.setFailureMessage("The payment provider did not complete the payment.");
+            String failureNote = payment.getFailureMessage() == null || payment.getFailureMessage().isBlank()
+                    ? "Payment processing failed."
+                    : payment.getFailureMessage();
+            transitionStatus(order, OrderStatus.PAYMENT_FAILED, failureNote);
+            if (payment.getFailureCode() == null || payment.getFailureCode().isBlank()) {
+                payment.setFailureCode("payment_failed");
+            }
+            if (payment.getFailureMessage() == null || payment.getFailureMessage().isBlank()) {
+                payment.setFailureMessage("The payment provider did not complete the payment.");
+            }
             eventPublisher.publishEvent(new OrderConfirmationEmailRequested(MailBody.paymentFailed(order)));
         }
 

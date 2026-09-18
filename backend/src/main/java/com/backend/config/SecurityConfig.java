@@ -73,7 +73,7 @@ public class SecurityConfig {
             RefreshTokenCookieService refreshTokenCookieService,
             @Value("${app.frontend-url}") String frontendUrl) {
 
-        httpSecurity.cors(cors -> cors.configurationSource(corsConfigurationSource()))
+        httpSecurity.cors(cors -> cors.configurationSource(corsConfigurationSource(frontendUrl)))
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
@@ -90,7 +90,13 @@ public class SecurityConfig {
                                 "/error",
                                 "/forgotpassword/**",
                                 "/api/cart/**",
-                                "/api/countries"
+                                "/api/countries",
+                                "/api/support/contact"
+                        ).permitAll()
+                        .requestMatchers(
+                                org.springframework.http.HttpMethod.POST,
+                                "/api/orders",
+                                "/api/payments/intent"
                         ).permitAll()
                         .requestMatchers(
                                 org.springframework.http.HttpMethod.GET,
@@ -98,7 +104,8 @@ public class SecurityConfig {
                                 "/api/products/**",
                                 "/api/product-images/**",
                                 "/api/attributes/**",
-                                "/api/brands/**"
+                                "/api/brands/**",
+                                "/api/delivery-options/**"
                         ).permitAll()
                                 .requestMatchers("/2fa/login/verify").authenticated()
                                                 .anyRequest().access((authentication, context) -> {
@@ -145,9 +152,9 @@ public class SecurityConfig {
     }
 
     @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
+        public CorsConfigurationSource corsConfigurationSource(@Value("${app.frontend-url}") String frontendUrl) {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of("http://localhost:5173"));
+                configuration.setAllowedOrigins(List.of(frontendUrl));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of(
                 "Authorization", "Content-Type", "X-Requested-With", "X-XSRF-TOKEN"));

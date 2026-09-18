@@ -10,6 +10,7 @@ type AuthProviderProps = {
 
 export function AuthProvider({ children }: AuthProviderProps) {
   const [token, setToken] = useState('')
+  const [roles, setRoles] = useState<string[]>([])
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [authReady, setAuthReady] = useState(false)
   const [userName, setUserName] = useState('')
@@ -45,6 +46,22 @@ export function AuthProvider({ children }: AuthProviderProps) {
         setAuthReady(true)
       })
   }, [])
+
+  useEffect(() => {
+    if (!token) {
+      setRoles([])
+      return
+    }
+
+    try {
+      const encodedPayload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+      const padding = '='.repeat((4 - (encodedPayload.length % 4)) % 4)
+      const payload = JSON.parse(atob(`${encodedPayload}${padding}`)) as { authorities?: string[] }
+      setRoles(Array.isArray(payload.authorities) ? payload.authorities.filter((value): value is string => typeof value === 'string') : [])
+    } catch {
+      setRoles([])
+    }
+  }, [token])
 
   useEffect(() => {
     if (!token) {
@@ -87,11 +104,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
       await logoutRequest()
     } finally {
       setToken('')
+      setRoles([])
       setIsAuthenticated(false)
       setUserName('')
       setUserError('')
     }
   }, [])
+
+  const hasRole = useCallback((role: string) => roles.includes(role), [roles])
+  const isAdmin = hasRole('ROLE_ADMIN')
 
   const checkUser = useCallback(async () => {
     setCheckingUser(true)
@@ -112,12 +133,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
         isAuthenticated,
         authReady,
         token,
+        roles,
+        isAdmin,
         userName,
         userError,
         checkingUser,
         login,
         logout,
         checkUser,
+        hasRole,
       }}
     >
       {children}

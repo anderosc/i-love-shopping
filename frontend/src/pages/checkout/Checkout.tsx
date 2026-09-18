@@ -10,10 +10,10 @@ import { useCart } from '../../context/useCart'
 import { getAddresses } from '../../api/addressApi'
 import { getCountries } from '../../api/countryApi'
 import { getUserProfile } from '../../api/userApi'
-import { createPaymentIntent, getOrder, placeOrder } from '../../api/orderApi'
+import { createPaymentIntent, getDeliveryOptions, getOrder, placeOrder } from '../../api/orderApi'
 import type { CountryPhone } from '../../api/countryApi'
 import type { Address } from '../../types/address'
-import type { CheckoutAddressInput, Order, PaymentMethod } from '../../types/order'
+import type { CheckoutAddressInput, DeliveryOption, Order, PaymentMethod } from '../../types/order'
 import './Checkout.css'
 
 const emptyShippingAddress: CheckoutAddressInput = {
@@ -72,7 +72,7 @@ function StripePaymentFields({
 }
 
 export default function Checkout() {
-  const { token } = useAuth()
+  const { token, isAuthenticated } = useAuth()
   const { cart, clearCart, refreshCart } = useCart()
   const navigate = useNavigate()
 
@@ -86,16 +86,29 @@ export default function Checkout() {
   const [contactEmail, setContactEmail] = useState('')
   const [contactPhone, setContactPhone] = useState('')
 
-  const paymentMethod: PaymentMethod = 'card'
+  const [deliveryOptions, setDeliveryOptions] = useState<DeliveryOption[]>([])
+  const [selectedDeliveryOptionId, setSelectedDeliveryOptionId] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card')
   const [paymentClientSecret, setPaymentClientSecret] = useState<string | null>(null)
   const [loadingPayment, setLoadingPayment] = useState(false)
+  const [paymentFormError, setPaymentFormError] = useState('')
   const [confirmCardPayment, setConfirmCardPayment] = useState<ConfirmCardPayment | null>(null)
 
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [order, setOrder] = useState<Order | null>(null)
+  const selectedDeliveryOption = deliveryOptions.find((option) => option.id === selectedDeliveryOptionId) ?? null
+  const shippingCost = selectedDeliveryOption ? Number(selectedDeliveryOption.price) : 0
+  const orderTotal = Number(cart.subtotal) + shippingCost
 
   useEffect(() => {
+    if (!isAuthenticated) {
+      setAddresses([])
+      setSelectedAddressId('new')
+      setLoadingAddresses(false)
+      return
+    }
+
     getUserProfile(token)
       .then((profile) => setContactEmail(profile.email ?? ''))
       .catch(() => {})
@@ -110,7 +123,20 @@ export default function Checkout() {
       })
       .catch(() => {})
       .finally(() => setLoadingAddresses(false))
-  }, [token])
+  }, [isAuthenticated, token])
+
+  useEffect(() => {
+    getDeliveryOptions()
+      .then((data) => {
+        setDeliveryOptions(data)
+        if (data[0] && !selectedDeliveryOptionId) {
+          setSelectedDeliveryOptionId(data[0].id)
+        }
+      })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : 'Could not load delivery options.')
+      })
+  }, [selectedDeliveryOptionId])
 
   useEffect(() => {
     const setCountry = (countryCode: string, replaceCurrent = false) => {
@@ -160,23 +186,31 @@ export default function Checkout() {
   useEffect(() => {
     let cancelled = false
     const loadPaymentIntent = async () => {
-      if (cart.items.length === 0) {
+      if (cart.items.length === 0 || paymentMethod !== 'card') {
         setPaymentClientSecret(null)
+        setPaymentFormError('')
+        setLoadingPayment(false)
+        return
+      }
+      if (!selectedDeliveryOptionId) {
+        setPaymentClientSecret(null)
+        setPaymentFormError('')
         setLoadingPayment(false)
         return
       }
 
       setLoadingPayment(true)
       setPaymentClientSecret(null)
+      setPaymentFormError('')
 
       try {
-        const { clientSecret } = await createPaymentIntent(token)
+        const { clientSecret } = await createPaymentIntent(token, selectedDeliveryOptionId)
         if (!cancelled) {
           setPaymentClientSecret(clientSecret)
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Could not load the secure payment form.')
+          setPaymentFormError(err instanceof Error ? err.message : 'Could not load the secure payment form.')
         }
       } finally {
         if (!cancelled) {
@@ -190,7 +224,7 @@ export default function Checkout() {
     return () => {
       cancelled = true
     }
-  }, [cart.items, token])
+  }, [cart.items, paymentMethod, selectedDeliveryOptionId, token])
 
   const updateShippingField = (field: keyof CheckoutAddressInput, value: string) => {
     setShippingAddress((current) => ({ ...current, [field]: value }))
@@ -204,6 +238,10 @@ export default function Checkout() {
     async (initialOrder: Order) => {
       let currentOrder = initialOrder
 
+      if (!isAuthenticated) {
+        return currentOrder
+      }
+
       for (let attempt = 0; attempt < 5 && currentOrder.status === 'PENDING_PAYMENT'; attempt += 1) {
         await new Promise((resolve) => window.setTimeout(resolve, 500))
         try {
@@ -215,7 +253,7 @@ export default function Checkout() {
 
       return currentOrder
     },
-    [token],
+    [isAuthenticated, token],
   )
 
   const handleConfirmReady = useCallback((confirm: ConfirmCardPayment | null) => {
@@ -246,6 +284,7 @@ export default function Checkout() {
           selectedAddressId === 'new'
             ? { ...shippingAddress, phone: undefined }
             : undefined,
+        shippingMethodId: selectedDeliveryOptionId || undefined,
         paymentMethod,
         paymentIntentId,
       })
@@ -267,6 +306,10 @@ export default function Checkout() {
     const paymentSuccessful = order.status === 'PAYMENT_SUCCESSFUL'
     const paymentFailed = order.status === 'PAYMENT_FAILED'
     const paymentPending = order.status === 'PENDING_PAYMENT'
+    const deliveryWindow =
+      order.estimatedDeliveryFrom && order.estimatedDeliveryTo
+        ? `${order.estimatedDeliveryFrom} - ${order.estimatedDeliveryTo}`
+        : null
 
     return (
       <main className="checkout-page">
@@ -279,13 +322,27 @@ export default function Checkout() {
                 : 'Your payment is processing.'}
           </h1>
           <p>
-            Order <strong>#{order.id}</strong>{' '}
+            Order <strong>{order.orderNumber}</strong>{' '}
             {paymentSuccessful
               ? `has been placed and a confirmation was sent to ${order.contactEmail}.`
               : paymentFailed
                 ? `was created, but the payment failed. A payment update was sent to ${order.contactEmail}.`
                 : `is waiting for payment confirmation. We will email ${order.contactEmail} when the payment is finalized.`}
           </p>
+          {paymentFailed && order.paymentFailureMessage && <p className="checkout-payment-error">{order.paymentFailureMessage}</p>}
+
+          <div className="checkout-confirmation-meta">
+            <div>
+              <span>Reference number</span>
+              <strong>{order.orderNumber}</strong>
+            </div>
+            {deliveryWindow && (
+              <div>
+                <span>Estimated delivery</span>
+                <strong>{deliveryWindow}</strong>
+              </div>
+            )}
+          </div>
 
           <ul className="checkout-confirmation-items">
             {order.items.map((item) => (
@@ -342,6 +399,15 @@ export default function Checkout() {
 
       <form className="checkout-layout" onSubmit={handleSubmit}>
         <div className="checkout-form-sections">
+          <section className="checkout-section checkout-customer-mode">
+            <h2>{isAuthenticated ? 'Signed-in checkout' : 'Guest checkout'}</h2>
+            <p>
+              {isAuthenticated
+                ? 'Your order will use your account session, saved addresses, and order history.'
+                : 'You can place this order without signing in. Enter your contact and shipping details below.'}
+            </p>
+          </section>
+
           <section className="checkout-section">
             <h2>Contact information</h2>
             <div className="checkout-field-row">
@@ -494,17 +560,62 @@ export default function Checkout() {
           </section>
 
           <section className="checkout-section">
-            <h2>Card payment</h2>
-            {!stripePromise ? (
-              <p className="checkout-error">Card payments are not configured.</p>
-            ) : loadingPayment ? (
-              <p>Loading secure payment form...</p>
-            ) : paymentClientSecret ? (
-              <Elements stripe={stripePromise} options={{ clientSecret: paymentClientSecret }}>
-                <StripePaymentFields paymentClientSecret={paymentClientSecret} onConfirmReady={handleConfirmReady} />
-              </Elements>
-            ) : (
-              <p className="checkout-error">Could not load the secure payment form.</p>
+            <h2>Shipping</h2>
+            <div className="checkout-payment-options">
+              {deliveryOptions.map((option) => (
+                <label key={option.id} className="checkout-address-option">
+                  <input
+                    type="radio"
+                    name="delivery-option"
+                    checked={selectedDeliveryOptionId === option.id}
+                    onChange={() => setSelectedDeliveryOptionId(option.id)}
+                  />
+                  <span>
+                    <strong>{option.name}</strong>
+                    <small>
+                      {option.description || `${option.estimatedDaysMin}-${option.estimatedDaysMax} business days`} • ${Number(option.price).toFixed(2)}
+                    </small>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </section>
+
+          <section className="checkout-section">
+            <h2>Payment</h2>
+            <div className="checkout-payment-options">
+              <label className="checkout-address-option">
+                <input
+                  type="radio"
+                  name="payment-method"
+                  checked={paymentMethod === 'card'}
+                  onChange={() => setPaymentMethod('card')}
+                />
+                <span>
+                  <strong>Stripe card payment</strong>
+                  <small>Pay now with the secure Stripe card form.</small>
+                </span>
+              </label>
+            </div>
+
+            {paymentMethod === 'card' && (
+              !stripePromise ? (
+                <p className="checkout-error">Card payments are not configured.</p>
+              ) : deliveryOptions.length === 0 ? (
+                <p className="checkout-error">No delivery options are available right now.</p>
+              ) : !selectedDeliveryOptionId ? (
+                <p>Select a delivery option to load the secure payment form.</p>
+              ) : loadingPayment ? (
+                <p>Loading secure payment form...</p>
+              ) : paymentFormError ? (
+                <p className="checkout-error">{paymentFormError}</p>
+              ) : paymentClientSecret ? (
+                <Elements stripe={stripePromise} options={{ clientSecret: paymentClientSecret }}>
+                  <StripePaymentFields paymentClientSecret={paymentClientSecret} onConfirmReady={handleConfirmReady} />
+                </Elements>
+              ) : (
+                <p>Preparing secure payment form...</p>
+              )
             )}
           </section>
 
@@ -513,6 +624,10 @@ export default function Checkout() {
 
         <aside className="checkout-summary">
           <h2>Order summary</h2>
+          <div className="checkout-summary-mode">
+            <span>Checkout mode</span>
+            <strong>{isAuthenticated ? 'Signed in' : 'Guest'}</strong>
+          </div>
           <ul className="checkout-summary-items">
             {cart.items.map((item) => (
               <li key={item.id}>
@@ -525,13 +640,27 @@ export default function Checkout() {
               </li>
             ))}
           </ul>
+          <div className="checkout-summary-breakdown">
+            <div>
+              <span>Subtotal</span>
+              <span>{cart.currency} {cart.subtotal.toFixed(2)}</span>
+            </div>
+            <div>
+              <span>Shipping</span>
+              <span>{cart.currency} {shippingCost.toFixed(2)}</span>
+            </div>
+            <div>
+              <span>Payment</span>
+              <span>Stripe card</span>
+            </div>
+          </div>
           <div className="checkout-summary-total">
             <span>Total</span>
             <span>
-              {cart.currency} {cart.subtotal.toFixed(2)}
+              {cart.currency} {orderTotal.toFixed(2)}
             </span>
           </div>
-          <Button type="submit" disabled={submitting}>
+          <Button type="submit" disabled={submitting || !selectedDeliveryOptionId || (paymentMethod === 'card' && !paymentClientSecret)}>
             {submitting ? 'Placing order...' : 'Place order'}
           </Button>
         </aside>

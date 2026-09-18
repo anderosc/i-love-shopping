@@ -153,6 +153,20 @@ public class ProductService {
     public ProductResponse create(ProductRequest request) {
         productValidationService.validate(request);
         Product product = new Product();
+        applyRequest(product, request);
+        return ProductResponse.from(productRepository.save(product));
+        }
+
+        @Transactional
+        public ProductResponse update(Long id, ProductRequest request) {
+        productValidationService.validate(request);
+        Product product = productRepository.findById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found."));
+        applyRequest(product, request);
+        return ProductResponse.from(productRepository.save(product));
+        }
+
+        private void applyRequest(Product product, ProductRequest request) {
         product.setCategory(categoryRepository.findById(request.categoryId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Category not found.")));
         product.setBrandId(request.brandId());
@@ -173,7 +187,6 @@ public class ProductService {
         product.setWidthIn(request.widthIn());
         product.setHeightIn(request.heightIn());
         product.setActive(request.active() == null || request.active());
-        return ProductResponse.from(productRepository.save(product));
     }
 
     @Transactional

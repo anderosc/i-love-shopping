@@ -1,5 +1,5 @@
 import { apiFetch } from '../config/apiconfig'
-import type { CheckoutRequest, Order, OrderDetails, OrderFilters, OrderSummary } from '../types/order'
+import type { CheckoutRequest, DeliveryOption, Order, OrderDetails, OrderFilters, OrderSummary } from '../types/order'
 
 async function request<T>(path: string, token: string, options?: RequestInit): Promise<T> {
   const response = await apiFetch(path, {
@@ -27,8 +27,22 @@ export interface PaymentIntent {
   clientSecret: string
 }
 
-export function createPaymentIntent(token: string): Promise<PaymentIntent> {
-  return request('/api/payments/intent', token, { method: 'POST' })
+export function createPaymentIntent(token: string, shippingMethodId: string): Promise<PaymentIntent> {
+  return request('/api/payments/intent', token, {
+    method: 'POST',
+    body: JSON.stringify({ shippingMethodId }),
+  })
+}
+
+export function getDeliveryOptions(): Promise<DeliveryOption[]> {
+  return apiFetch('/api/delivery-options')
+    .then(async (response) => {
+      if (!response.ok) {
+        const message = await response.text()
+        throw new Error(message || `Delivery option request failed (${response.status}).`)
+      }
+      return response.json() as Promise<DeliveryOption[]>
+    })
 }
 
 export function listOrders(token: string, filters: OrderFilters = {}): Promise<OrderSummary[]> {
@@ -41,6 +55,12 @@ export function listOrders(token: string, filters: OrderFilters = {}): Promise<O
   }
   if (filters.toDate) {
     params.set('toDate', filters.toDate)
+  }
+  if (filters.sortBy) {
+    params.set('sortBy', filters.sortBy)
+  }
+  if (filters.sortDirection) {
+    params.set('sortDirection', filters.sortDirection)
   }
   const query = params.toString()
   return request(`/api/orders${query ? `?${query}` : ''}`, token)

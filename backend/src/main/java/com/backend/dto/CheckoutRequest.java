@@ -5,6 +5,7 @@ public record CheckoutRequest(
         String contactPhone,
         Long addressId,
         CheckoutAddressRequest shippingAddress,
+        java.util.UUID shippingMethodId,
         String paymentMethod,
         String paymentIntentId) {
 }

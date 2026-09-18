@@ -1,10 +1,13 @@
 package com.backend.service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.Comparator;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 import org.springframework.http.HttpStatus;
@@ -25,6 +28,7 @@ import com.backend.dto.ShipmentResponse;
 import com.backend.entity.Address;
 import com.backend.entity.Cart;
 import com.backend.entity.CartItem;
+import com.backend.entity.DeliveryOption;
 import com.backend.entity.Order;
 import com.backend.entity.OrderItem;
 import com.backend.entity.OrderStatus;
@@ -37,6 +41,7 @@ import com.backend.entity.User;
 import com.backend.repository.AddressRepository;
 import com.backend.repository.CartItemRepository;
 import com.backend.repository.CartRepository;
+import com.backend.repository.DeliveryOptionRepository;
 import com.backend.repository.OrderItemRepository;
 import com.backend.repository.OrderRepository;
 import com.backend.repository.ProductRepository;
@@ -56,6 +61,7 @@ public class OrderService {
     private final CartItemRepository cartItemRepository;
     private final ProductRepository productRepository;
     private final AddressRepository addressRepository;
+    private final DeliveryOptionRepository deliveryOptionRepository;
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
     private final CountryPhoneService countryPhoneService;
@@ -71,6 +77,7 @@ public class OrderService {
             CartItemRepository cartItemRepository,
             ProductRepository productRepository,
             AddressRepository addressRepository,
+            DeliveryOptionRepository deliveryOptionRepository,
             OrderRepository orderRepository,
             OrderItemRepository orderItemRepository,
             CountryPhoneService countryPhoneService,
@@ -84,6 +91,7 @@ public class OrderService {
         this.cartItemRepository = cartItemRepository;
         this.productRepository = productRepository;
         this.addressRepository = addressRepository;
+        this.deliveryOptionRepository = deliveryOptionRepository;
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
         this.countryPhoneService = countryPhoneService;
@@ -96,9 +104,8 @@ public class OrderService {
     }
 
     @Transactional
-    public OrderResponse checkout(User user, CheckoutRequest request) {
-        Cart cart = cartRepository.findByUserId(user.getId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Your cart is empty."));
+    public OrderResponse checkout(User user, String guestToken, CheckoutRequest request) {
+        Cart cart = resolveCart(user, guestToken);
         List<CartItem> cartItems = cartItemRepository.findByCartIdOrderByCreatedAtAsc(cart.getId());
         if (cartItems.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Your cart is empty.");
@@ -127,9 +134,13 @@ public class OrderService {
         order.setContactEmail(request.contactEmail());
         order.setContactPhone(normalizeRequiredPhone(request.contactPhone()));
         applyShippingAddress(order, user, request);
-        PaymentService.PaymentResult paymentResult = applyPayment(order, request, total, user);
-        order.setTotal(total);
-        order.setSubtotal(total);
+        DeliveryOption deliveryOption = applyDeliveryOption(order, request.shippingMethodId());
+        BigDecimal shippingCost = deliveryOption.getPrice().setScale(2, RoundingMode.HALF_UP);
+        BigDecimal orderTotal = total.add(shippingCost).setScale(2, RoundingMode.HALF_UP);
+        PaymentService.PaymentResult paymentResult = applyPayment(order, request, orderTotal, user, guestToken);
+        order.setSubtotal(total.setScale(2, RoundingMode.HALF_UP));
+        order.setShippingCost(shippingCost);
+        order.setTotal(orderTotal);
 
         order = orderRepository.save(order);
         recordStatus(order, null, OrderStatus.PENDING_PAYMENT, "Payment initiated.");
@@ -138,8 +149,11 @@ public class OrderService {
         payment.setOrder(order);
         payment.setProvider(PaymentProvider.STRIPE);
         payment.setProviderPaymentId(paymentResult.paymentIntentId());
+        payment.setStatus(paymentResult.status());
         payment.setAmount(total);
         payment.setCurrency(DEFAULT_CURRENCY);
+        payment.setFailureCode(paymentResult.failureCode());
+        payment.setFailureMessage(paymentResult.failureMessage());
         paymentRepository.save(payment);
 
         for (CartItem cartItem : cartItems) {
@@ -172,15 +186,28 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public List<OrderSummaryResponse> findOrdersForUser(User user, OrderStatus status, LocalDate fromDate, LocalDate toDate) {
+        return findOrdersForUser(user, status, fromDate, toDate, "date", "desc");
+        }
+
+        @Transactional(readOnly = true)
+        public List<OrderSummaryResponse> findOrdersForUser(
+            User user,
+            OrderStatus status,
+            LocalDate fromDate,
+            LocalDate toDate,
+            String sortBy,
+            String sortDirection) {
         validateDateRange(fromDate, toDate);
         LocalDateTime fromDateTime = fromDate == null ? null : fromDate.atStartOfDay();
         LocalDateTime toDateTimeExclusive = toDate == null ? null : toDate.plusDays(1).atStartOfDay();
+        Comparator<Order> comparator = buildOrderComparator(sortBy, sortDirection);
 
-        return orderRepository.findByUserIdOrderByCreatedAtDesc(user.getId())
+        return orderRepository.findByUserId(user.getId())
                 .stream()
                 .filter(order -> status == null || order.getStatus() == status)
                 .filter(order -> fromDateTime == null || !order.getCreatedAt().isBefore(fromDateTime))
                 .filter(order -> toDateTimeExclusive == null || order.getCreatedAt().isBefore(toDateTimeExclusive))
+            .sorted(comparator)
                 .map(this::toSummaryResponse)
                 .toList();
     }
@@ -232,6 +259,9 @@ public class OrderService {
 
     private void applyShippingAddress(Order order, User user, CheckoutRequest request) {
         if (request.addressId() != null) {
+            if (user == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Guests must enter a shipping address.");
+            }
             Address address = addressRepository.findByIdAndUserId(request.addressId(), user.getId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Address not found."));
             order.setShippingFirstName(address.getFirstName());
@@ -275,17 +305,53 @@ public class OrderService {
         order.setShippingPhone(null);
     }
 
-    private PaymentService.PaymentResult applyPayment(Order order, CheckoutRequest request, BigDecimal total, User user) {
+    private DeliveryOption applyDeliveryOption(Order order, UUID shippingMethodId) {
+        if (shippingMethodId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A delivery option must be selected.");
+        }
+        DeliveryOption deliveryOption = deliveryOptionRepository.findById(shippingMethodId)
+                .filter(DeliveryOption::isActive)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Delivery option not found."));
+        order.setShippingMethodId(deliveryOption.getId());
+        order.setEstimatedDeliveryFrom(LocalDate.now().plusDays(deliveryOption.getEstimatedDaysMin()));
+        order.setEstimatedDeliveryTo(LocalDate.now().plusDays(deliveryOption.getEstimatedDaysMax()));
+        return deliveryOption;
+    }
+
+    private PaymentService.PaymentResult applyPayment(Order order, CheckoutRequest request, BigDecimal total, User user, String guestToken) {
         String paymentMethod = request.paymentMethod() == null ? "" : request.paymentMethod().trim().toLowerCase();
         if (!"card".equals(paymentMethod)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Card payment is required.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Stripe card payment is required.");
         }
         order.setPaymentMethod(paymentMethod);
 
-        PaymentService.PaymentResult paymentResult = paymentService.getPaymentResult(request.paymentIntentId(), total, user);
+        PaymentService.PaymentResult paymentResult = paymentService.getPaymentResult(request.paymentIntentId(), total, user, guestToken);
         order.setPaymentReference(paymentResult.paymentIntentId());
         order.setStatus(OrderStatus.PENDING_PAYMENT);
         return paymentResult;
+    }
+
+    private Cart resolveCart(User user, String guestToken) {
+        if (user != null) {
+            return cartRepository.findByUserId(user.getId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Your cart is empty."));
+        }
+        if (guestToken == null || guestToken.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Your cart is empty.");
+        }
+        String hashedToken = hashGuestToken(guestToken);
+        return cartRepository.findByGuestTokenHash(hashedToken)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Your cart is empty."));
+    }
+
+    private String hashGuestToken(String rawToken) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(rawToken.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
+        } catch (java.security.NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is not available.", exception);
+        }
     }
 
     private boolean isBlank(String value) {
@@ -325,7 +391,8 @@ public class OrderService {
         List<OrderItemResponse> items = orderItemRepository.findByOrderIdOrderByIdAsc(order.getId()).stream()
                 .map(OrderItemResponse::from)
                 .toList();
-        return OrderResponse.from(order, items);
+        Payment payment = paymentRepository.findTopByOrderIdOrderByCreatedAtDesc(order.getId()).orElse(null);
+        return OrderResponse.from(order, items, payment);
     }
 
     private OrderSummaryResponse toSummaryResponse(Order order) {
@@ -359,6 +426,7 @@ public class OrderService {
         List<RefundResponse> refunds = refundRepository.findByOrderIdOrderByCreatedAtDesc(order.getId()).stream()
                 .map(RefundResponse::from)
                 .toList();
+        Payment payment = paymentRepository.findTopByOrderIdOrderByCreatedAtDesc(order.getId()).orElse(null);
         return OrderDetailsResponse.from(
                 order,
                 canCancel(order, shipments),
@@ -367,8 +435,25 @@ public class OrderService {
                         .map(OrderStatusHistoryResponse::from)
                         .toList(),
                 shipments.stream().map(ShipmentResponse::from).toList(),
-                refunds);
+            refunds,
+            payment == null ? null : payment.getFailureCode(),
+            payment == null ? null : payment.getFailureMessage());
     }
+
+        private Comparator<Order> buildOrderComparator(String sortBy, String sortDirection) {
+        boolean ascending = "asc".equalsIgnoreCase(sortDirection);
+        Comparator<Order> comparator;
+        if ("status".equalsIgnoreCase(sortBy)) {
+            comparator = Comparator.comparingInt((Order order) -> order.getStatus().ordinal())
+                .thenComparing(Order::getCreatedAt)
+                .thenComparing(Order::getId);
+        } else {
+            comparator = Comparator.comparing(Order::getCreatedAt)
+                .thenComparing(Order::getId);
+        }
+
+        return ascending ? comparator : comparator.reversed();
+        }
 
     private void recordStatus(Order order, OrderStatus oldStatus, OrderStatus newStatus, String note) {
         OrderStatusHistory history = new OrderStatusHistory();

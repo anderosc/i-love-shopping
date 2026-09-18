@@ -1,5 +1,19 @@
 export type PaymentMethod = 'card'
 
+export interface DeliveryOption {
+  id: string
+  name: string
+  description: string | null
+  price: number
+  estimatedDaysMin: number
+  estimatedDaysMax: number
+  active: boolean
+}
+
+export type OrderSortBy = 'date' | 'status'
+
+export type SortDirection = 'asc' | 'desc'
+
 export type OrderStatus =
   | 'PENDING_PAYMENT'
   | 'PAYMENT_SUCCESSFUL'
@@ -26,6 +40,7 @@ export interface CheckoutRequest {
   contactPhone?: string
   addressId?: number
   shippingAddress?: CheckoutAddressInput
+  shippingMethodId?: string
   paymentMethod: PaymentMethod
   paymentIntentId?: string
 }
@@ -59,6 +74,10 @@ export interface Order {
   shippingPhone: string | null
   paymentMethod: string
   paymentReference: string | null
+  paymentFailureCode: string | null
+  paymentFailureMessage: string | null
+  estimatedDeliveryFrom: string | null
+  estimatedDeliveryTo: string | null
   createdAt: string
   placedAt: string | null
   cancelledAt: string | null
@@ -116,4 +135,6 @@ export interface OrderFilters {
   status?: OrderStatus | ''
   fromDate?: string
   toDate?: string
+  sortBy?: OrderSortBy | ''
+  sortDirection?: SortDirection | ''
 }

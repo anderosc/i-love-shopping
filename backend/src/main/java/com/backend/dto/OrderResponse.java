@@ -1,10 +1,12 @@
 package com.backend.dto;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
 import com.backend.entity.Order;
+import com.backend.entity.Payment;
 
 public record OrderResponse(
         Long id,
@@ -27,11 +29,15 @@ public record OrderResponse(
         String shippingPhone,
         String paymentMethod,
         String paymentReference,
+        String paymentFailureCode,
+        String paymentFailureMessage,
+        LocalDate estimatedDeliveryFrom,
+        LocalDate estimatedDeliveryTo,
         LocalDateTime createdAt,
         LocalDateTime placedAt,
         LocalDateTime cancelledAt) {
 
-    public static OrderResponse from(Order order, List<OrderItemResponse> items) {
+    public static OrderResponse from(Order order, List<OrderItemResponse> items, Payment payment) {
         return new OrderResponse(
                 order.getId(),
                 order.getOrderNumber(),
@@ -53,6 +59,10 @@ public record OrderResponse(
                 order.getShippingPhone(),
                 order.getPaymentMethod(),
                 order.getPaymentReference(),
+                payment == null ? null : payment.getFailureCode(),
+                payment == null ? null : payment.getFailureMessage(),
+                order.getEstimatedDeliveryFrom(),
+                order.getEstimatedDeliveryTo(),
                 order.getCreatedAt(),
                 order.getPlacedAt(),
                 order.getCancelledAt());

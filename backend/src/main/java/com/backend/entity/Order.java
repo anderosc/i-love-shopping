@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -21,6 +22,8 @@ import jakarta.persistence.Enumerated;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+
+import com.backend.entity.converter.EncryptedStringConverter;
 
 @Entity
 @Table(
@@ -40,8 +43,8 @@ public class Order {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
     private User user;
 
     @Enumerated(EnumType.STRING)
@@ -69,64 +72,84 @@ public class Order {
     @Column(name = "discount_amount", nullable = false, precision = 12, scale = 2, columnDefinition = "numeric(12,2) default 0")
     private BigDecimal discountAmount = BigDecimal.ZERO;
 
-    @Column(name = "contact_email", nullable = false, length = 320)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "contact_email", nullable = false, columnDefinition = "text")
     private String contactEmail;
 
-    @Column(name = "contact_phone", length = 50)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "contact_phone", columnDefinition = "text")
     private String contactPhone;
 
-    @Column(name = "shipping_first_name", nullable = false, length = 100)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "shipping_first_name", nullable = false, columnDefinition = "text")
     private String shippingFirstName;
 
-    @Column(name = "shipping_last_name", nullable = false, length = 100)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "shipping_last_name", nullable = false, columnDefinition = "text")
     private String shippingLastName;
 
-    @Column(name = "shipping_company_name", length = 200)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "shipping_company_name", columnDefinition = "text")
     private String shippingCompanyName;
 
-    @Column(name = "shipping_address_line_1", nullable = false, length = 255)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "shipping_address_line_1", nullable = false, columnDefinition = "text")
     private String shippingAddressLine1;
 
-    @Column(name = "shipping_address_line_2", length = 255)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "shipping_address_line_2", columnDefinition = "text")
     private String shippingAddressLine2;
 
-    @Column(name = "shipping_city", nullable = false, length = 100)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "shipping_city", nullable = false, columnDefinition = "text")
     private String shippingCity;
 
-    @Column(name = "shipping_state", length = 100)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "shipping_state", columnDefinition = "text")
     private String shippingState;
 
-    @Column(name = "shipping_postal_code", nullable = false, length = 30)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "shipping_postal_code", nullable = false, columnDefinition = "text")
     private String shippingPostalCode;
 
-    @Column(name = "shipping_country_code", nullable = false, length = 2)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "shipping_country_code", nullable = false, columnDefinition = "text")
     private String shippingCountryCode;
 
-    @Column(name = "shipping_phone", length = 50)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "shipping_phone", columnDefinition = "text")
     private String shippingPhone;
 
-    @Column(name = "billing_first_name", length = 100)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "billing_first_name", columnDefinition = "text")
     private String billingFirstName;
 
-    @Column(name = "billing_last_name", length = 100)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "billing_last_name", columnDefinition = "text")
     private String billingLastName;
 
-    @Column(name = "billing_address_line_1", length = 255)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "billing_address_line_1", columnDefinition = "text")
     private String billingAddressLine1;
 
-    @Column(name = "billing_address_line_2", length = 255)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "billing_address_line_2", columnDefinition = "text")
     private String billingAddressLine2;
 
-    @Column(name = "billing_city", length = 100)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "billing_city", columnDefinition = "text")
     private String billingCity;
 
-    @Column(name = "billing_state", length = 100)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "billing_state", columnDefinition = "text")
     private String billingState;
 
-    @Column(name = "billing_postal_code", length = 30)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "billing_postal_code", columnDefinition = "text")
     private String billingPostalCode;
 
-    @Column(name = "billing_country_code", length = 2)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "billing_country_code", columnDefinition = "text")
     private String billingCountryCode;
 
     @Column(name = "shipping_method_id")
@@ -141,7 +164,8 @@ public class Order {
     @Column(name = "payment_method", nullable = false, length = 20)
     private String paymentMethod;
 
-    @Column(name = "payment_reference", length = 50)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "payment_reference", columnDefinition = "text")
     private String paymentReference;
 
     @Column(name = "placed_at")

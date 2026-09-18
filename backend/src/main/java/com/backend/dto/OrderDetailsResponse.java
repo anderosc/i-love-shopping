@@ -28,6 +28,8 @@ public record OrderDetailsResponse(
         String shippingPhone,
         String paymentMethod,
         String paymentReference,
+        String paymentFailureCode,
+        String paymentFailureMessage,
         LocalDate estimatedDeliveryFrom,
         LocalDate estimatedDeliveryTo,
         LocalDateTime createdAt,
@@ -45,7 +47,9 @@ public record OrderDetailsResponse(
             List<OrderItemResponse> items,
             List<OrderStatusHistoryResponse> statusHistory,
             List<ShipmentResponse> shipments,
-            List<RefundResponse> refunds) {
+            List<RefundResponse> refunds,
+            String paymentFailureCode,
+            String paymentFailureMessage) {
         return new OrderDetailsResponse(
                 order.getId(),
                 order.getOrderNumber(),
@@ -67,6 +71,8 @@ public record OrderDetailsResponse(
                 order.getShippingPhone(),
                 order.getPaymentMethod(),
                 order.getPaymentReference(),
+                paymentFailureCode,
+                paymentFailureMessage,
                 order.getEstimatedDeliveryFrom(),
                 order.getEstimatedDeliveryTo(),
                 order.getCreatedAt(),
