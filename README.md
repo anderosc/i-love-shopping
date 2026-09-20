@@ -368,7 +368,7 @@ If you want to test local payment callbacks or sandbox events, install and authe
 
 The frontend is available at `http://localhost:5173` and the backend at `http://localhost:8080`. Stop the stack with `docker compose down`; add `-v` only when you intentionally want to remove the database and uploaded-image volumes.
 
-#### Optional HTTPS with a self-signed certificate
+#### Optional backend-only HTTPS with a self-signed certificate
 
 If you already have a self-signed certificate packaged as a Java keystore, you can run the backend over HTTPS by setting these values in the root `.env` file:
 
@@ -386,6 +386,42 @@ VITE_BACKEND_URL=https://localhost:8443
 Mount the keystore into the backend container with a volume or bind mount that matches `SERVER_SSL_KEY_STORE`. The frontend can stay on HTTP unless you also terminate TLS there.
 
 If you enable backend HTTPS, also set `VITE_BACKEND_URL` to the matching `https://localhost:8443` value so the browser talks to the same scheme and port.
+
+#### Full local HTTPS for frontend and backend
+
+To run the whole local application over HTTPS, generate one local self-signed `PKCS12` certificate and use it for both Spring Boot and the Vite dev server:
+
+```powershell
+.\scripts\generate-local-tls.ps1 -TrustCertificate
+```
+
+Then configure `backend/.env`:
+
+```env
+SERVER_SSL_ENABLED=true
+SERVER_PORT=8443
+SERVER_SSL_KEY_STORE=file:../.tls/localhost.pfx
+SERVER_SSL_KEY_STORE_PASSWORD=changeit
+SERVER_SSL_KEY_STORE_TYPE=PKCS12
+SERVER_SSL_KEY_ALIAS=localhost
+SERVER_SSL_KEY_PASSWORD=changeit
+COOKIE_SECURE=true
+FRONTEND_URL=https://localhost:5173
+GOOGLE_REDIRECT_URI=https://localhost:8443/login/oauth2/code/google
+```
+
+And configure `frontend/.env`:
+
+```env
+VITE_BACKEND_URL=https://localhost:8443
+VITE_RECAPTCHA_SITE_KEY=your_recaptcha_v3_site_key
+VITE_STRIPE_PUBLISHABLE_KEY=your_stripe_publishable_key
+VITE_DEV_SERVER_HTTPS=true
+VITE_DEV_SERVER_PFX_PATH=../.tls/localhost.pfx
+VITE_DEV_SERVER_PFX_PASSPHRASE=changeit
+```
+
+Start the backend and frontend normally. The frontend will then be available at `https://localhost:5173` and the backend at `https://localhost:8443`.
 
 #### Docker commands
 
@@ -457,7 +493,7 @@ Run the backend:
 cd backend
 ./mvnw spring-boot:run
 ```
-The backend starts at `http://localhost:8080`.
+The backend starts at `http://localhost:8080` by default, or `https://localhost:8443` when local TLS is enabled as described above.
 
 If you run the backend directly on your machine while keeping PostgreSQL or RabbitMQ in Docker, make sure the container ports are reachable from the host and that the backend uses matching credentials. RabbitMQ uses AMQP port `5672`, and this project's Docker setup uses `RABBITMQ_USERNAME` / `RABBITMQ_PASSWORD` rather than the local default `guest` account.
 
@@ -476,7 +512,7 @@ cd frontend
 npm install
 npm run dev
 ```
-The application will be accessible at `http://localhost:5173`.
+The application will be accessible at `http://localhost:5173` by default, or `https://localhost:5173` when `VITE_DEV_SERVER_HTTPS=true` and `VITE_DEV_SERVER_PFX_PATH` points to the generated `.pfx` file.
 
 ---
 

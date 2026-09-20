@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js'
 import { loadStripe } from '@stripe/stripe-js'
+import type { StripePaymentElementChangeEvent } from '@stripe/stripe-js'
 import Button from '../../components/button/Button'
 import Input from '../../components/input/Input'
 import { useAuth } from '../../context/useAuth'
@@ -37,9 +38,11 @@ const stripePromise = stripePublishableKey ? loadStripe(stripePublishableKey) : 
 function StripePaymentFields({
   paymentClientSecret,
   onConfirmReady,
+  onValidityChange,
 }: {
   paymentClientSecret: string
   onConfirmReady: (confirm: ConfirmCardPayment | null) => void
+  onValidityChange: (nextState: { complete: boolean; error: string }) => void
 }) {
   const stripe = useStripe()
   const elements = useElements()
@@ -65,10 +68,20 @@ function StripePaymentFields({
       return resolvedPaymentIntent.id
     })
 
-    return () => onConfirmReady(null)
-  }, [elements, onConfirmReady, paymentClientSecret, stripe])
+    return () => {
+      onConfirmReady(null)
+      onValidityChange({ complete: false, error: '' })
+    }
+  }, [elements, onConfirmReady, onValidityChange, paymentClientSecret, stripe])
 
-  return <PaymentElement />
+  const handleChange = (event: StripePaymentElementChangeEvent) => {
+    onValidityChange({
+      complete: event.complete,
+      error: event.error?.message ?? '',
+    })
+  }
+
+  return <PaymentElement onChange={handleChange} />
 }
 
 export default function Checkout() {
@@ -92,6 +105,8 @@ export default function Checkout() {
   const [paymentClientSecret, setPaymentClientSecret] = useState<string | null>(null)
   const [loadingPayment, setLoadingPayment] = useState(false)
   const [paymentFormError, setPaymentFormError] = useState('')
+  const [paymentDetailsComplete, setPaymentDetailsComplete] = useState(false)
+  const [paymentDetailsError, setPaymentDetailsError] = useState('')
   const [confirmCardPayment, setConfirmCardPayment] = useState<ConfirmCardPayment | null>(null)
 
   const [submitting, setSubmitting] = useState(false)
@@ -189,12 +204,16 @@ export default function Checkout() {
       if (cart.items.length === 0 || paymentMethod !== 'card') {
         setPaymentClientSecret(null)
         setPaymentFormError('')
+        setPaymentDetailsComplete(false)
+        setPaymentDetailsError('')
         setLoadingPayment(false)
         return
       }
       if (!selectedDeliveryOptionId) {
         setPaymentClientSecret(null)
         setPaymentFormError('')
+        setPaymentDetailsComplete(false)
+        setPaymentDetailsError('')
         setLoadingPayment(false)
         return
       }
@@ -202,6 +221,8 @@ export default function Checkout() {
       setLoadingPayment(true)
       setPaymentClientSecret(null)
       setPaymentFormError('')
+      setPaymentDetailsComplete(false)
+      setPaymentDetailsError('')
 
       try {
         const { clientSecret } = await createPaymentIntent(token, selectedDeliveryOptionId)
@@ -260,10 +281,19 @@ export default function Checkout() {
     setConfirmCardPayment(() => confirm)
   }, [])
 
+  const handlePaymentValidityChange = useCallback((nextState: { complete: boolean; error: string }) => {
+    setPaymentDetailsComplete(nextState.complete)
+    setPaymentDetailsError(nextState.error)
+  }, [])
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!event.currentTarget.checkValidity()) {
       event.currentTarget.reportValidity()
+      return
+    }
+    if (paymentMethod === 'card' && !paymentDetailsComplete) {
+      setError(paymentDetailsError || 'Complete a valid card number, CVC, and expiry date before placing the order.')
       return
     }
     setSubmitting(true)
@@ -611,11 +641,23 @@ export default function Checkout() {
                 <p className="checkout-error">{paymentFormError}</p>
               ) : paymentClientSecret ? (
                 <Elements stripe={stripePromise} options={{ clientSecret: paymentClientSecret }}>
-                  <StripePaymentFields paymentClientSecret={paymentClientSecret} onConfirmReady={handleConfirmReady} />
+                  <StripePaymentFields
+                    paymentClientSecret={paymentClientSecret}
+                    onConfirmReady={handleConfirmReady}
+                    onValidityChange={handlePaymentValidityChange}
+                  />
                 </Elements>
               ) : (
                 <p>Preparing secure payment form...</p>
               )
+            )}
+
+            {!loadingPayment && paymentClientSecret && !paymentFormError && (
+              paymentDetailsError ? (
+                <p className="checkout-error">{paymentDetailsError}</p>
+              ) : !paymentDetailsComplete ? (
+                <p>Enter a complete card number, a 3-digit CVC, and a valid future expiry date to place the order.</p>
+              ) : null
             )}
           </section>
 
@@ -660,7 +702,14 @@ export default function Checkout() {
               {cart.currency} {orderTotal.toFixed(2)}
             </span>
           </div>
-          <Button type="submit" disabled={submitting || !selectedDeliveryOptionId || (paymentMethod === 'card' && !paymentClientSecret)}>
+          <Button
+            type="submit"
+            disabled={
+              submitting ||
+              !selectedDeliveryOptionId ||
+              (paymentMethod === 'card' && (!paymentClientSecret || !paymentDetailsComplete))
+            }
+          >
             {submitting ? 'Placing order...' : 'Place order'}
           </Button>
         </aside>
