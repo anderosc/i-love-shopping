@@ -487,6 +487,10 @@ If you want to test local payment callbacks or sandbox events, install and authe
    ```powershell
    .\scripts\generate-local-tls.ps1 -TrustCertificate
    ```
+   The `-TrustCertificate` flag adds the self-signed certificate to your Windows user Trusted Root store so browsers stop flagging it as insecure. If you already generated the certificate without this flag, or Chrome still shows "Not secure", trust it manually and fully restart the browser:
+   ```powershell
+   certutil.exe -user -f -addstore Root .\.tls\localhost.cer
+   ```
 4. Build and start the complete application:
    ```powershell
    docker compose up --build -d
