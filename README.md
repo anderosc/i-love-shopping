@@ -812,15 +812,3 @@ cd backend
 ./mvnw test
 ```
 
-The student should be ready to explain:
-- what each important test checks
-- why the test matters for business logic or security
-- how to run the tests
-- what successful output looks like
-- how the cart and checkout behavior is protected by those tests
-
-The student should also demonstrate the tests by running them and showing at least:
-- cart quantity and stock-limit coverage
-- checkout total calculation coverage
-- registration validation coverage
-- payment success or failure handling coverage

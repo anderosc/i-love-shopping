@@ -46,7 +46,7 @@ export default function SupportPage() {
     <main className="support-page">
       <div className="support-shell">
         <section className="support-hero">
-          <div>
+          <div className="support-hero-copy">
             <p className="support-kicker">Contact support</p>
             <h1>Need help with an order or product?</h1>
             <p>Send a message to the support team and we will follow up using the email address you provide.</p>

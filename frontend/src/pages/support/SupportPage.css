@@ -29,8 +29,14 @@
   padding: 32px;
 }
 
+.support-hero-copy,
+.support-form-header {
+  display: grid;
+  gap: 12px;
+}
+
 .support-kicker {
-  margin: 0 0 8px;
+  margin: 0;
   color: #9a3412;
   font-size: 0.8rem;
   letter-spacing: 0.12em;
@@ -47,6 +53,7 @@
 .support-hero p,
 .support-form-header p,
 .support-hero-card p {
+  margin: 0;
   color: #475569;
   line-height: 1.65;
 }
