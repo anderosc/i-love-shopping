@@ -12,8 +12,8 @@ A modern, secure, full-stack Business-to-Consumer (B2C) e-commerce platform buil
 5. [Security & Authentication](#security--authentication)
 6. [Installation & Setup](#installation--setup)
 7. [API Endpoints](#api-endpoints)
-8. [Testing Approach](#testing-approach)
-9. [Manual Test Checklist](#security-critical-manual-test-checklist)
+8. [Testing Guide](#testing-guide)
+9. [Student Demonstration Answers](#student-demonstration-answers)
 
 ---
 
@@ -66,6 +66,8 @@ A modern, secure, full-stack Business-to-Consumer (B2C) e-commerce platform buil
 > **Note on `PRODUCTS.brand_id` / `BRANDS`:** the `brands` table and `Brand` entity exist and are managed through their own CRUD endpoints, but no foreign key or JPA relationship ties `products.brand_id` to `brands.id` (the types don't even match: UUID vs bigint). Brand is stored on `PRODUCTS` only as the free-text `brand` column. The diagram below keeps `BRANDS` disconnected to reflect this — it is not wired up.
 >
 > **Note on `ATTRIBUTES` / `ATTRIBUTE_OPTIONS`:** the dynamic attribute system defines attributes and their options, but there is no join entity linking them to `PRODUCTS` yet, so they are drawn disconnected from the rest of the schema as well.
+>
+> **Note on `ORDERS.shipping_method_id` / `DELIVERY_OPTIONS`:** checkout uses delivery options, and `orders.shipping_method_id` stores the selected `delivery_options.id`, but the current entity model stores it as a UUID value instead of a direct JPA relationship. The tables are shown separately to reflect the current implementation.
 
 ```mermaid
 erDiagram
@@ -78,14 +80,25 @@ erDiagram
     USERS ||--o{ ADDRESSES : owns
     USERS ||--o| CARTS : owns
     USERS ||--o{ ORDERS : places
+    USERS ||--o{ REVIEWS : writes
+    USERS ||--o{ REFUNDS : creates
+    USERS ||--o{ ORDER_STATUS_HISTORY : changes
 
     CATEGORIES ||--o{ CATEGORIES : "parent / subcategories"
     CATEGORIES ||--o{ PRODUCTS : categorizes
     PRODUCTS ||--o{ PRODUCT_IMAGES : contains
     PRODUCTS ||--o{ CART_ITEMS : "added to"
     PRODUCTS ||--o{ ORDER_ITEMS : "ordered as"
+    PRODUCTS ||--o{ REVIEWS : receives
+    PRODUCTS ||--o{ INVENTORY_RESERVATIONS : reserves
     CARTS ||--o{ CART_ITEMS : contains
     ORDERS ||--o{ ORDER_ITEMS : contains
+    ORDERS ||--o{ PAYMENTS : has
+    ORDERS ||--o{ SHIPMENTS : ships
+    ORDERS ||--o{ REFUNDS : refunds
+    ORDERS ||--o{ ORDER_STATUS_HISTORY : tracks
+    ORDERS ||--o{ INVENTORY_RESERVATIONS : allocates
+    PAYMENTS ||--o{ REFUNDS : returns
 
     ATTRIBUTES ||--o{ ATTRIBUTE_OPTIONS : provides
 
@@ -244,18 +257,42 @@ erDiagram
         bigint user_id FK
         varchar status
         char currency
-        decimal total
+        varchar order_number UK
+        decimal total_amount
+        decimal subtotal
+        decimal shipping_cost
+        decimal tax_amount
+        decimal discount_amount
         varchar contact_email
         varchar contact_phone
         varchar shipping_first_name
         varchar shipping_last_name
+        varchar shipping_company_name
         varchar shipping_address_line_1
+        varchar shipping_address_line_2
         varchar shipping_city
+        varchar shipping_state
         varchar shipping_postal_code
         varchar shipping_country_code
+        varchar shipping_phone
+        varchar billing_first_name
+        varchar billing_last_name
+        varchar billing_address_line_1
+        varchar billing_address_line_2
+        varchar billing_city
+        varchar billing_state
+        varchar billing_postal_code
+        varchar billing_country_code
+        uuid shipping_method_id "logical reference to DELIVERY_OPTIONS.id"
+        date estimated_delivery_from
+        date estimated_delivery_to
         varchar payment_method
         varchar payment_reference
+        timestamp placed_at
+        timestamp cancelled_at
+        timestamp delivered_at
         timestamp created_at
+        timestamp updated_at
     }
 
     ORDER_ITEMS {
@@ -263,6 +300,7 @@ erDiagram
         bigint order_id FK
         bigint product_id FK
         varchar product_name
+        varchar sku
         decimal unit_price
         integer quantity
         decimal line_total
@@ -279,6 +317,90 @@ erDiagram
         varchar country_code
         boolean is_default_shipping
         boolean is_default_billing
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    DELIVERY_OPTIONS {
+        uuid id PK
+        varchar name UK
+        text description
+        decimal price
+        integer estimated_days_min
+        integer estimated_days_max
+        boolean is_active
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    PAYMENTS {
+        bigint id PK
+        bigint order_id FK
+        varchar provider
+        varchar provider_payment_id
+        varchar status
+        decimal amount
+        char currency
+        varchar failure_code
+        varchar failure_message
+        timestamp created_at
+        timestamp processed_at
+    }
+
+    REFUNDS {
+        bigint id PK
+        bigint payment_id FK
+        bigint order_id FK
+        bigint created_by FK
+        decimal amount
+        text reason
+        varchar status
+        varchar provider_refund_id UK
+        timestamp created_at
+        timestamp processed_at
+    }
+
+    SHIPMENTS {
+        bigint id PK
+        bigint order_id FK
+        varchar carrier
+        varchar tracking_number
+        varchar status
+        timestamp shipped_at
+        timestamp estimated_delivery_at
+        timestamp delivered_at
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    ORDER_STATUS_HISTORY {
+        bigint id PK
+        bigint order_id FK
+        bigint changed_by FK
+        varchar old_status
+        varchar new_status
+        text note
+        timestamp created_at
+    }
+
+    INVENTORY_RESERVATIONS {
+        bigint id PK
+        bigint product_id FK
+        bigint order_id FK
+        integer quantity
+        varchar status
+        timestamp expires_at
+        timestamp created_at
+        timestamp released_at
+    }
+
+    REVIEWS {
+        bigint id PK
+        bigint product_id FK
+        bigint user_id FK
+        integer rating
+        text body
+        integer helpful_votes
         timestamp created_at
         timestamp updated_at
     }
@@ -347,7 +469,7 @@ If you want to test local payment callbacks or sandbox events, install and authe
 
 1. Create the Compose environment file:
    ```powershell
-   Copy-Item .env.example .env
+   Copy-Item .env.root.example .env
    ```
 2. Edit the root `.env` file. Do not use `backend/.env` for Docker:
    ```env
@@ -451,15 +573,30 @@ UPLOAD_DIR=uploads/product-images
 
 GOOGLE_CLIENT_ID=your_google_client_id
 GOOGLE_CLIENT_SECRET=your_google_client_secret
-GOOGLE_REDIRECT_URI=http://localhost:8080/login/oauth2/code/google
+GOOGLE_REDIRECT_URI=https://localhost:5173/login/oauth2/code/google
 
 MAIL_HOST=smtp.gmail.com
 MAIL_PORT=587
 MAIL_PROVIDER=your_email@gmail.com
 MAIL_PASSWORD=your_app_password
 
+FRONTEND_URL=https://localhost:5173
+COOKIE_SECURE=true
+SERVER_SSL_ENABLED=true
+SERVER_PORT=8443
+SERVER_SSL_KEY_STORE=file:../.tls/localhost.pfx
+SERVER_SSL_KEY_STORE_PASSWORD=changeit
+SERVER_SSL_KEY_STORE_TYPE=PKCS12
+SERVER_SSL_KEY_ALIAS=localhost
+SERVER_SSL_KEY_PASSWORD=changeit
+
 RECAPTCHA_SECRET_KEY=your_recaptcha_v3_secret_key
+TOTP_ENCRYPTION_KEY=your_base64_encoded_32byte_totp_key
 STRIPE_SECRET_KEY=sk_test_your_stripe_secret_key
+RABBITMQ_HOST=localhost
+RABBITMQ_PORT=5672
+RABBITMQ_USERNAME=guest
+RABBITMQ_PASSWORD=guest
 ```
 
 Run the backend:
@@ -476,8 +613,13 @@ If you run the backend directly on your machine while keeping PostgreSQL or Rabb
 ### 3. Frontend Configuration
 Create or edit `frontend/.env`:
 ```env
-VITE_BACKEND_URL=http://localhost:8080
+VITE_BACKEND_URL=https://localhost:5173
 VITE_RECAPTCHA_SITE_KEY=your_recaptcha_v3_site_key
+VITE_STRIPE_PUBLISHABLE_KEY=pk_test_your_stripe_publishable_key
+VITE_DEV_SERVER_HTTPS=true
+VITE_DEV_SERVER_PFX_PATH=../.tls/localhost.pfx
+VITE_DEV_SERVER_PFX_PASSPHRASE=changeit
+VITE_DEV_SERVER_PROXY_TARGET=https://localhost:8443
 ```
 
 Run the frontend:
@@ -610,3 +752,75 @@ The application uses a separate React frontend, Spring Boot REST backend, and Po
 ### Docker
 
 The application is containerized with Docker Compose. Docker starts PostgreSQL, the Spring Boot backend, and the React frontend, so Docker Desktop is the only runtime prerequisite on the host computer. The database and product-image folders use Docker volumes, so data remains available after containers are stopped and started again.
+
+---
+
+## Simple answers for cart, checkout, testing, and PCI DSS
+
+### 1. How I test cart functionality, checkout flows, and payment integration
+
+I test this in two layers:
+
+1. **Automated backend tests** for cart rules, order total calculations, registration validation, and payment-status handling.
+2. **Manual end-to-end checks** in the browser for adding products to cart, changing quantities, guest checkout, logged-in checkout, Stripe payment confirmation, and order confirmation screens.
+
+For cart functionality, I verify that:
+- items can be added and updated
+- guest carts stay available across requests
+- quantity cannot go above available stock
+- totals update correctly
+
+For checkout, I verify that:
+- shipping details are required
+- delivery cost is included in the final order total
+- the order is created only after valid payment confirmation
+- stock is reduced only for successful orders
+
+For payment integration, I verify that:
+- the frontend can load the Stripe payment form
+- the backend creates the payment request with the correct amount
+- successful payments create or complete the order
+- failed or pending payments return the correct status and message
+
+### 2. PCI DSS compliance and why payment data should not be stored on application servers
+
+PCI DSS is a security standard for systems that handle card payments. Its goal is to protect cardholder data and reduce fraud.
+
+Sensitive payment data, such as full card numbers, CVV codes, and raw card details, should **not** be stored on application servers because:
+- it creates a much bigger security risk
+- it increases legal and compliance requirements
+- a server breach could expose very sensitive financial data
+
+In this project, payment collection is handled by Stripe. The application should only store safe references, such as payment IDs, statuses, amounts, and provider references. Actual card data should stay with the payment provider.
+
+### 3. Automated tests in this project
+
+Automated tests already exist for important backend logic, including:
+
+- **Unit tests**
+  - cart functionality (`CartServiceTest`)
+  - order and checkout calculations (`OrderServiceTest`)
+  - payment status handling (`PaymentStatusConsumerTest`)
+- **Critical user flow checks**
+  - registration validation (`UserControllerTest`, `AuthServiceTest`, `SecurityIntegrationTest`)
+  - checkout and payment processing logic (`OrderServiceTest`, `PaymentStatusConsumerTest`)
+
+Run them with:
+
+```bash
+cd backend
+./mvnw test
+```
+
+The student should be ready to explain:
+- what each important test checks
+- why the test matters for business logic or security
+- how to run the tests
+- what successful output looks like
+- how the cart and checkout behavior is protected by those tests
+
+The student should also demonstrate the tests by running them and showing at least:
+- cart quantity and stock-limit coverage
+- checkout total calculation coverage
+- registration validation coverage
+- payment success or failure handling coverage
