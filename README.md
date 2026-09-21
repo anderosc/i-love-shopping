@@ -361,67 +361,41 @@ If you want to test local payment callbacks or sandbox events, install and authe
    ```powershell
    [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }))
    ```
-3. Build and start the complete application:
+3. Generate the local TLS certificate files used by Docker HTTPS:
+   ```powershell
+   .\scripts\generate-local-tls.ps1 -TrustCertificate
+   ```
+4. Build and start the complete application:
    ```powershell
    docker compose up --build -d
    ```
 
-The frontend is available at `http://localhost:5173` and the backend at `http://localhost:8080`. Stop the stack with `docker compose down`; add `-v` only when you intentionally want to remove the database and uploaded-image volumes.
+The frontend is available at `https://localhost:5173` and the backend at `https://localhost:8443`. In Docker, the browser should use the frontend origin (`https://localhost:5173`) for OAuth and API traffic; the frontend container proxies `/api`, `/auth`, `/oauth2`, `/login/oauth2`, `/2fa`, and `/forgotpassword` to the backend container. Stop the stack with `docker compose down`; add `-v` only when you intentionally want to remove the database and uploaded-image volumes.
 
-#### Optional backend-only HTTPS with a self-signed certificate
+#### Docker HTTPS configuration
 
-If you already have a self-signed certificate packaged as a Java keystore, you can run the backend over HTTPS by setting these values in the root `.env` file:
-
-```env
-SERVER_SSL_ENABLED=true
-SERVER_PORT=8443
-SERVER_SSL_KEY_STORE=/run/secrets/backend.p12
-SERVER_SSL_KEY_STORE_PASSWORD=changeit
-SERVER_SSL_KEY_STORE_TYPE=PKCS12
-SERVER_SSL_KEY_ALIAS=backend
-COOKIE_SECURE=true
-VITE_BACKEND_URL=https://localhost:8443
-```
-
-Mount the keystore into the backend container with a volume or bind mount that matches `SERVER_SSL_KEY_STORE`. The frontend can stay on HTTP unless you also terminate TLS there.
-
-If you enable backend HTTPS, also set `VITE_BACKEND_URL` to the matching `https://localhost:8443` value so the browser talks to the same scheme and port.
-
-#### Full local HTTPS for frontend and backend
-
-To run the whole local application over HTTPS, generate one local self-signed `PKCS12` certificate and use it for both Spring Boot and the Vite dev server:
-
-```powershell
-.\scripts\generate-local-tls.ps1 -TrustCertificate
-```
-
-Then configure `backend/.env`:
+Docker Compose now expects the root `.env` file to contain HTTPS values like these:
 
 ```env
 SERVER_SSL_ENABLED=true
 SERVER_PORT=8443
-SERVER_SSL_KEY_STORE=file:../.tls/localhost.pfx
+SERVER_SSL_KEY_STORE=file:/run/tls/localhost.pfx
 SERVER_SSL_KEY_STORE_PASSWORD=changeit
 SERVER_SSL_KEY_STORE_TYPE=PKCS12
 SERVER_SSL_KEY_ALIAS=localhost
 SERVER_SSL_KEY_PASSWORD=changeit
 COOKIE_SECURE=true
 FRONTEND_URL=https://localhost:5173
-GOOGLE_REDIRECT_URI=https://localhost:8443/login/oauth2/code/google
+GOOGLE_REDIRECT_URI=https://localhost:5173/login/oauth2/code/google
+VITE_BACKEND_URL=https://localhost:5173
+FRONTEND_HTTPS=true
+FRONTEND_PORT=5173
+FRONTEND_TLS_PFX_PATH=/run/tls/localhost.pfx
+FRONTEND_TLS_PFX_PASSPHRASE=changeit
+FRONTEND_PROXY_TARGET=https://backend:8443
 ```
 
-And configure `frontend/.env`:
-
-```env
-VITE_BACKEND_URL=https://localhost:8443
-VITE_RECAPTCHA_SITE_KEY=your_recaptcha_v3_site_key
-VITE_STRIPE_PUBLISHABLE_KEY=your_stripe_publishable_key
-VITE_DEV_SERVER_HTTPS=true
-VITE_DEV_SERVER_PFX_PATH=../.tls/localhost.pfx
-VITE_DEV_SERVER_PFX_PASSPHRASE=changeit
-```
-
-Start the backend and frontend normally. The frontend will then be available at `https://localhost:5173` and the backend at `https://localhost:8443`.
+Compose mounts the local `.tls` directory into both containers, so the same self-signed certificate is used by the Spring Boot backend and the Docker frontend server.
 
 #### Docker commands
 

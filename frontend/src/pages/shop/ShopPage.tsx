@@ -7,7 +7,7 @@ import type { Brand, Category, Product, ProductImage } from '../../types/catalog
 import './ShopPage.css'
 
 export default function ShopPage() {
-  const { addItem } = useCart()
+  const { cart, addItem } = useCart()
   const productsPerPage = 8
   const [categories, setCategories] = useState<Category[]>([])
   const [brands, setBrands] = useState<Brand[]>([])
@@ -160,6 +160,14 @@ export default function ShopPage() {
   const pageNumbers = useMemo(() => {
     return Array.from({ length: totalPages }, (_, index) => index + 1)
   }, [totalPages])
+
+  const cartQuantityByProductId = useMemo(() => {
+    const quantities = new Map<number, number>()
+    for (const item of cart.items) {
+      quantities.set(item.productId, item.quantity)
+    }
+    return quantities
+  }, [cart.items])
 
   const clearFilters = () => {
     setSelectedCategoryId(null)
@@ -377,6 +385,8 @@ export default function ShopPage() {
                   {paginatedProducts.map((product) => {
                   const imageUrl = images[product.id] || `https://picsum.photos/seed/${product.slug}/600/600`
                   const categoryName = categoryMap.get(product.categoryId) || 'Product'
+                  const cartQuantity = cartQuantityByProductId.get(product.id) ?? 0
+                  const cartHasAllStock = cartQuantity >= product.stockQuantity && product.stockQuantity > 0
 
                   return (
                     <article key={product.id} className="product-card">
@@ -419,11 +429,13 @@ export default function ShopPage() {
                           <button
                             type="button"
                             className="add-to-cart-btn"
-                            disabled={product.stockQuantity <= 0 || addingProductId === product.id}
+                            disabled={product.stockQuantity <= 0 || cartHasAllStock || addingProductId === product.id}
                             onClick={() => void handleAddToCart(product)}
                           >
                             {product.stockQuantity <= 0
                               ? 'Out of Stock'
+                              : cartHasAllStock
+                                ? 'Cart Full'
                               : addingProductId === product.id
                                 ? 'Adding...'
                                 : addedProductId === product.id

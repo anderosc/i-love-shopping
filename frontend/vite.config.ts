@@ -28,11 +28,23 @@ function resolveHttpsConfig(env: Record<string, string>) {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const https = resolveHttpsConfig(env)
+  const backendTarget = env.VITE_DEV_SERVER_PROXY_TARGET || 'https://localhost:8443'
+  const proxyRoutes = ['/api', '/auth', '/oauth2', '/login/oauth2', '/2fa', '/forgotpassword']
 
   return {
     plugins: [react()],
     server: {
       https,
+      proxy: Object.fromEntries(
+        proxyRoutes.map((route) => [
+          route,
+          {
+            target: backendTarget,
+            changeOrigin: true,
+            secure: false,
+          },
+        ]),
+      ),
     },
     preview: {
       https,

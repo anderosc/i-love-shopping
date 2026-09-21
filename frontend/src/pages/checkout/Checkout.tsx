@@ -77,7 +77,7 @@ function StripePaymentFields({
   const handleChange = (event: StripePaymentElementChangeEvent) => {
     onValidityChange({
       complete: event.complete,
-      error: event.error?.message ?? '',
+      error: '',
     })
   }
 

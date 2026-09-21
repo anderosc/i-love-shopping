@@ -115,7 +115,6 @@ export default function AdminPage() {
     void loadData()
   }, [token])
 
-  const activeDeliveryCount = useMemo(() => deliveryOptions.filter((option) => option.active).length, [deliveryOptions])
   const activeProductCount = useMemo(() => products.filter((product) => product.active).length, [products])
   const pendingReviewCount = reviews.length
 

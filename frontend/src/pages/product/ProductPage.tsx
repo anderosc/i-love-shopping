@@ -32,6 +32,7 @@ export default function ProductPage() {
   const [error, setError] = useState<string | null>(null)
   const [addedMessage, setAddedMessage] = useState<string | null>(null)
   const [cartError, setCartError] = useState<string | null>(null)
+  const [addingToCart, setAddingToCart] = useState(false)
 
   const reviewSummary = useMemo(() => {
     if (reviewCount <= 0 || averageRating === null) {
@@ -161,7 +162,8 @@ export default function ProductPage() {
   }
 
   const handleAddToCart = () => {
-    if (!product) return
+    if (!product || remainingStock <= 0 || addingToCart) return
+    setAddingToCart(true)
     setCartError(null)
     addItem(product.id, quantity)
       .then(() => {
@@ -170,6 +172,9 @@ export default function ProductPage() {
       })
       .catch((err) => {
         setCartError(err instanceof Error ? err.message : 'Could not add the item to the cart.')
+      })
+      .finally(() => {
+        setAddingToCart(false)
       })
   }
 
@@ -307,7 +312,7 @@ export default function ProductPage() {
                       type="button"
                       className="quantity-btn"
                       onClick={() => handleQuantityChange(-1)}
-                      disabled={quantity <= 1 || remainingStock <= 0}
+                      disabled={addingToCart || quantity <= 1 || remainingStock <= 0}
                     >
                       -
                     </button>
@@ -316,7 +321,7 @@ export default function ProductPage() {
                       type="button"
                       className="quantity-btn"
                       onClick={() => handleQuantityChange(1)}
-                      disabled={quantity >= remainingStock || remainingStock <= 0}
+                      disabled={addingToCart || quantity >= remainingStock || remainingStock <= 0}
                     >
                       +
                     </button>
@@ -325,10 +330,10 @@ export default function ProductPage() {
                   <button
                     type="button"
                     className="add-cart-primary-btn"
-                    disabled={remainingStock <= 0}
+                    disabled={addingToCart || remainingStock <= 0}
                     onClick={handleAddToCart}
                   >
-                    {remainingStock > 0 ? 'Add to Cart' : 'Out of Stock'}
+                    {addingToCart ? 'Adding...' : remainingStock > 0 ? 'Add to Cart' : cartQuantityForProduct > 0 ? 'Cart Full' : 'Out of Stock'}
                   </button>
                 </div>
 

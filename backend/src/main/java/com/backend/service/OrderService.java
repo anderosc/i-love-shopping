@@ -18,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.backend.dto.CheckoutAddressRequest;
 import com.backend.dto.CheckoutRequest;
+import com.backend.dto.MailBody;
 import com.backend.dto.OrderDetailsResponse;
 import com.backend.dto.OrderItemResponse;
 import com.backend.dto.OrderResponse;
@@ -50,6 +51,7 @@ import com.backend.repository.OrderStatusHistoryRepository;
 import com.backend.repository.RefundRepository;
 import com.backend.repository.ShipmentRepository;
 import com.backend.entity.OrderStatusHistory;
+import com.backend.service.cart.CartService;
 
 @Service
 public class OrderService {
@@ -71,6 +73,7 @@ public class OrderService {
     private final ShipmentRepository shipmentRepository;
     private final RefundRepository refundRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final CartService cartService;
 
     public OrderService(
             CartRepository cartRepository,
@@ -86,7 +89,8 @@ public class OrderService {
             OrderStatusHistoryRepository orderStatusHistoryRepository,
             ShipmentRepository shipmentRepository,
             RefundRepository refundRepository,
-            ApplicationEventPublisher eventPublisher) {
+            ApplicationEventPublisher eventPublisher,
+            CartService cartService) {
         this.cartRepository = cartRepository;
         this.cartItemRepository = cartItemRepository;
         this.productRepository = productRepository;
@@ -101,6 +105,7 @@ public class OrderService {
         this.shipmentRepository = shipmentRepository;
         this.refundRepository = refundRepository;
         this.eventPublisher = eventPublisher;
+        this.cartService = cartService;
     }
 
     @Transactional
@@ -150,7 +155,7 @@ public class OrderService {
         payment.setProvider(PaymentProvider.STRIPE);
         payment.setProviderPaymentId(paymentResult.paymentIntentId());
         payment.setStatus(paymentResult.status());
-        payment.setAmount(total);
+        payment.setAmount(orderTotal);
         payment.setCurrency(DEFAULT_CURRENCY);
         payment.setFailureCode(paymentResult.failureCode());
         payment.setFailureMessage(paymentResult.failureMessage());
@@ -172,7 +177,17 @@ public class OrderService {
 
         }
 
-        eventPublisher.publishEvent(new PaymentStatusRequested(order.getId(), paymentResult.status()));
+        if (paymentResult.status() == com.backend.entity.PaymentStatus.SUCCESSFUL) {
+            finalizeSuccessfulPayment(order, payment, cartItems, user, guestToken);
+        } else if (paymentResult.status() == com.backend.entity.PaymentStatus.FAILED) {
+            transitionStatus(order, OrderStatus.PAYMENT_FAILED, paymentFailureNote(payment));
+            payment.setProcessedAt(LocalDateTime.now());
+            orderRepository.save(order);
+            paymentRepository.save(payment);
+            eventPublisher.publishEvent(new OrderConfirmationEmailRequested(MailBody.paymentFailed(order)));
+        } else {
+            eventPublisher.publishEvent(new PaymentStatusRequested(order.getId(), paymentResult.status()));
+        }
 
         return toResponse(order);
     }
@@ -329,6 +344,67 @@ public class OrderService {
         order.setPaymentReference(paymentResult.paymentIntentId());
         order.setStatus(OrderStatus.PENDING_PAYMENT);
         return paymentResult;
+    }
+
+    private void finalizeSuccessfulPayment(
+            Order order,
+            Payment payment,
+            List<CartItem> cartItems,
+            User user,
+            String guestToken) {
+        List<Long> productIds = cartItems.stream().map(item -> item.getProduct().getId()).toList();
+        List<Product> lockedProducts = productRepository.findAllByIdInOrderByIdAscForUpdate(productIds);
+        if (lockedProducts.size() != productIds.size()) {
+            transitionStatus(order, OrderStatus.PAYMENT_FAILED, "Payment failed because one or more products are unavailable.");
+            payment.setStatus(com.backend.entity.PaymentStatus.FAILED);
+            payment.setFailureCode("product_unavailable");
+            payment.setFailureMessage("One or more products could not be locked for inventory processing.");
+            payment.setProcessedAt(LocalDateTime.now());
+            orderRepository.save(order);
+            paymentRepository.save(payment);
+            eventPublisher.publishEvent(new OrderConfirmationEmailRequested(MailBody.paymentFailed(order)));
+            return;
+        }
+
+        java.util.Map<Long, Product> productById = lockedProducts.stream()
+                .collect(java.util.stream.Collectors.toMap(Product::getId, product -> product));
+
+        for (CartItem item : cartItems) {
+            Product product = productById.get(item.getProduct().getId());
+            if (product == null || product.getStockQuantity() < item.getQuantity()) {
+                transitionStatus(order, OrderStatus.PAYMENT_FAILED, "Payment failed because inventory is unavailable.");
+                payment.setStatus(com.backend.entity.PaymentStatus.FAILED);
+                payment.setFailureCode("inventory_unavailable");
+                payment.setFailureMessage("One or more order items are no longer in stock.");
+                payment.setProcessedAt(LocalDateTime.now());
+                orderRepository.save(order);
+                paymentRepository.save(payment);
+                eventPublisher.publishEvent(new OrderConfirmationEmailRequested(MailBody.paymentFailed(order)));
+                return;
+            }
+        }
+
+        for (CartItem item : cartItems) {
+            Product product = productById.get(item.getProduct().getId());
+            product.setStockQuantity(product.getStockQuantity() - item.getQuantity());
+            productRepository.save(product);
+        }
+
+        transitionStatus(order, OrderStatus.PAYMENT_SUCCESSFUL, "Payment processed successfully.");
+        order.setPlacedAt(LocalDateTime.now());
+        payment.setProcessedAt(LocalDateTime.now());
+        orderRepository.save(order);
+        paymentRepository.save(payment);
+        cartService.clear(user, guestToken);
+        List<OrderItem> orderItems = orderItemRepository.findByOrderIdOrderByIdAsc(order.getId());
+        eventPublisher.publishEvent(new OrderConfirmationEmailRequested(
+                MailBody.orderConfirmation(order, orderItems)));
+    }
+
+    private String paymentFailureNote(Payment payment) {
+        return payment.getFailureMessage() == null || payment.getFailureMessage().isBlank()
+                ? "Payment processing failed."
+                : payment.getFailureMessage();
     }
 
     private Cart resolveCart(User user, String guestToken) {
