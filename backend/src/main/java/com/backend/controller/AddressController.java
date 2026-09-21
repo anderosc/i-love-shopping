@@ -19,6 +19,8 @@ import com.backend.entity.User;
 import com.backend.repository.UserRepository;
 import com.backend.service.AddressService;
 
+import jakarta.validation.Valid;
+
 @RestController
 @RequestMapping("/api/addresses")
 public class AddressController {
@@ -36,7 +38,7 @@ public class AddressController {
     }
 
     @PostMapping
-    public AddressResponse create(Authentication authentication, @RequestBody AddressRequest request) {
+    public AddressResponse create(Authentication authentication, @Valid @RequestBody AddressRequest request) {
         return addressService.create(findAuthenticatedUser(authentication), request);
     }
 
@@ -44,7 +46,7 @@ public class AddressController {
     public AddressResponse update(
             Authentication authentication,
             @PathVariable Long id,
-            @RequestBody AddressRequest request) {
+            @Valid @RequestBody AddressRequest request) {
         return addressService.update(findAuthenticatedUser(authentication), id, request);
     }
 

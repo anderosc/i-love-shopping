@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { getCountries, type CountryPhone } from '../../api/countryApi'
 import Button from '../../components/button/Button'
 import Input from '../../components/input/Input'
 import {
@@ -36,6 +37,9 @@ function profileToForm(data: ProfileForm): ProfileForm {
 function ProfileSettings() {
   const { token } = useAuth()
   const [profile, setProfile] = useState<ProfileForm>(emptyProfile)
+  const [countries, setCountries] = useState<CountryPhone[]>([])
+  const [phoneCountryCode, setPhoneCountryCode] = useState('')
+  const [phoneNumber, setPhoneNumber] = useState('')
   const [loading, setLoading] = useState(true)
   const [twoFactorStatus, setTwoFactorStatus] = useState<TwoFactorStatus | null>(null)
   const [twoFactorSetup, setTwoFactorSetup] = useState<TwoFactorSetup | null>(null)
@@ -52,10 +56,44 @@ function ProfileSettings() {
   useEffect(() => {
     let active = true
 
+    getCountries()
+      .then((data) => {
+        if (active) {
+          setCountries(data)
+        }
+      })
+      .catch(() => {})
+
     getUserProfile(token)
       .then((data) => {
         if (active) {
-          setProfile(profileToForm(data))
+          const nextProfile = profileToForm(data)
+          setProfile(nextProfile)
+
+          const savedPhone = (nextProfile.phoneNumber ?? '').trim()
+          const digits = savedPhone.replace(/\D/g, '')
+
+          if (!digits) {
+            setPhoneCountryCode('')
+            setPhoneNumber('')
+            return
+          }
+
+          if (savedPhone.startsWith('+')) {
+            const matchedCountry = [...countries]
+              .sort((left, right) => right.dialCode.length - left.dialCode.length)
+              .find((country) => digits.startsWith(country.dialCode.replace(/\D/g, '')))
+
+            if (matchedCountry) {
+              const countryDigits = matchedCountry.dialCode.replace(/\D/g, '')
+              setPhoneCountryCode(matchedCountry.code)
+              setPhoneNumber(digits.slice(countryDigits.length))
+              return
+            }
+          }
+
+          setPhoneCountryCode('')
+          setPhoneNumber(digits)
         }
       })
       .catch((loadError) => {
@@ -89,7 +127,7 @@ function ProfileSettings() {
     return () => {
       active = false
     }
-  }, [token])
+  }, [countries, token])
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -98,7 +136,20 @@ function ProfileSettings() {
     setStatus('')
 
     try {
-      const updatedProfile = await updateUserProfile(token, profile)
+      if ((phoneCountryCode && !phoneNumber) || (!phoneCountryCode && phoneNumber)) {
+        throw new Error('Select a calling code and enter a phone number, or leave both phone fields empty.')
+      }
+
+      const selectedPhoneCountry = countries.find((country) => country.code === phoneCountryCode)
+      const normalizedPhoneNumber =
+        phoneNumber && selectedPhoneCountry
+          ? `+${selectedPhoneCountry.dialCode.replace(/\D/g, '')}${phoneNumber}`
+          : ''
+
+      const updatedProfile = await updateUserProfile(token, {
+        ...profile,
+        phoneNumber: normalizedPhoneNumber,
+      })
       setProfile(profileToForm(updatedProfile))
       setStatus('Profile settings saved.')
     } catch (saveError) {
@@ -171,13 +222,33 @@ function ProfileSettings() {
               value={profile.lastName ?? ''}
               onChange={(event) => setProfile({ ...profile, lastName: event.target.value })}
             />
-            <Input
-              id="profile-phone"
-              label="Phone number"
-              type="tel"
-              value={profile.phoneNumber ?? ''}
-              onChange={(event) => setProfile({ ...profile, phoneNumber: event.target.value })}
-            />
+            <div className="profile-phone-fields">
+              <label className="form-field" htmlFor="profile-phone-code">
+                Calling code
+                <select
+                  id="profile-phone-code"
+                  value={phoneCountryCode}
+                  onChange={(event) => setPhoneCountryCode(event.target.value)}
+                >
+                  <option value="">Select code</option>
+                  {countries.map((country) => (
+                    <option key={country.code} value={country.code}>
+                      {country.dialCode} {country.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Input
+                id="profile-phone"
+                label="Phone number"
+                type="tel"
+                inputMode="numeric"
+                pattern="[0-9]{4,14}"
+                title="Enter 4 to 14 digits."
+                value={phoneNumber}
+                onChange={(event) => setPhoneNumber(event.target.value.replace(/\D/g, ''))}
+              />
+            </div>
 
             {error && <p className="error-message">{error}</p>}
             {status && <p className="success-message">{status}</p>}

@@ -16,6 +16,7 @@ import com.backend.entity.Category;
 import com.backend.entity.Product;
 import com.backend.repository.BrandRepository;
 import com.backend.repository.CategoryRepository;
+import com.backend.repository.DeliveryOptionRepository;
 import com.backend.repository.ProductImageRepository;
 import com.backend.repository.ProductRepository;
 
@@ -27,12 +28,14 @@ class CatalogDataInitializerTest {
         BrandRepository brandRepository = mock(BrandRepository.class);
         ProductRepository productRepository = mock(ProductRepository.class);
         ProductImageRepository productImageRepository = mock(ProductImageRepository.class);
+        DeliveryOptionRepository deliveryOptionRepository = mock(DeliveryOptionRepository.class);
 
         CatalogDataInitializer initializer = new CatalogDataInitializer(
                 categoryRepository,
                 brandRepository,
                 productRepository,
-                productImageRepository);
+                productImageRepository,
+                deliveryOptionRepository);
 
         Category mainCategory = new Category();
         mainCategory.setId(1L);
@@ -70,12 +73,14 @@ class CatalogDataInitializerTest {
         BrandRepository brandRepository = mock(BrandRepository.class);
         ProductRepository productRepository = mock(ProductRepository.class);
         ProductImageRepository productImageRepository = mock(ProductImageRepository.class);
+        DeliveryOptionRepository deliveryOptionRepository = mock(DeliveryOptionRepository.class);
 
         CatalogDataInitializer initializer = new CatalogDataInitializer(
             categoryRepository,
             brandRepository,
             productRepository,
-            productImageRepository);
+            productImageRepository,
+            deliveryOptionRepository);
 
         when(brandRepository.findByName("Apple")).thenReturn(java.util.Optional.of(new Brand()));
         when(brandRepository.findByName("Samsung")).thenReturn(java.util.Optional.of(new Brand()));

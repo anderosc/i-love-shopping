@@ -17,6 +17,8 @@ import type { Address } from '../../types/address'
 import type { CheckoutAddressInput, DeliveryOption, Order, PaymentMethod } from '../../types/order'
 import './Checkout.css'
 
+const POSTAL_CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 -]{1,11}$/
+
 const emptyShippingAddress: CheckoutAddressInput = {
   firstName: '',
   lastName: '',
@@ -84,6 +86,43 @@ function StripePaymentFields({
   return <PaymentElement onChange={handleChange} />
 }
 
+function normalizeShippingAddress(address: CheckoutAddressInput): CheckoutAddressInput {
+  return {
+    firstName: address.firstName.trim(),
+    lastName: address.lastName.trim(),
+    companyName: address.companyName?.trim() || '',
+    addressLine1: address.addressLine1.trim(),
+    addressLine2: address.addressLine2?.trim() || '',
+    city: address.city.trim(),
+    state: address.state?.trim() || '',
+    postalCode: address.postalCode.trim(),
+    countryCode: address.countryCode.trim().toUpperCase(),
+    phone: address.phone?.trim() || '',
+  }
+}
+
+function validateShippingAddress(address: CheckoutAddressInput, countries: CountryPhone[]): string | null {
+  const normalized = normalizeShippingAddress(address)
+
+  if (!normalized.firstName) return 'First name is required.'
+  if (normalized.firstName.length > 100) return 'First name must be at most 100 characters.'
+  if (!normalized.lastName) return 'Last name is required.'
+  if (normalized.lastName.length > 100) return 'Last name must be at most 100 characters.'
+  if (normalized.companyName && normalized.companyName.length > 120) return 'Company name must be at most 120 characters.'
+  if (!normalized.addressLine1) return 'Address line 1 is required.'
+  if (normalized.addressLine1.length > 160) return 'Address line 1 must be at most 160 characters.'
+  if (normalized.addressLine2 && normalized.addressLine2.length > 160) return 'Address line 2 must be at most 160 characters.'
+  if (!normalized.city) return 'City is required.'
+  if (normalized.city.length > 100) return 'City must be at most 100 characters.'
+  if (normalized.state && normalized.state.length > 100) return 'State must be at most 100 characters.'
+  if (!POSTAL_CODE_PATTERN.test(normalized.postalCode)) return 'Enter a valid postal code.'
+  if (!normalized.countryCode || !countries.some((country) => country.code === normalized.countryCode)) {
+    return 'Select a valid country.'
+  }
+
+  return null
+}
+
 export default function Checkout() {
   const { token, isAuthenticated } = useAuth()
   const { cart, clearCart, refreshCart } = useCart()
@@ -95,6 +134,7 @@ export default function Checkout() {
   const [shippingAddress, setShippingAddress] = useState<CheckoutAddressInput>(emptyShippingAddress)
   const [countries, setCountries] = useState<CountryPhone[]>([])
   const [phoneCountryCode, setPhoneCountryCode] = useState('')
+  const [profilePhoneNumber, setProfilePhoneNumber] = useState<string | null>(null)
 
   const [contactEmail, setContactEmail] = useState('')
   const [contactPhone, setContactPhone] = useState('')
@@ -125,7 +165,15 @@ export default function Checkout() {
     }
 
     getUserProfile(token)
-      .then((profile) => setContactEmail(profile.email ?? ''))
+      .then((profile) => {
+        setContactEmail(profile.email ?? '')
+        setProfilePhoneNumber(profile.phoneNumber ?? null)
+        setShippingAddress((current) => ({
+          ...current,
+          firstName: current.firstName || profile.firstName || '',
+          lastName: current.lastName || profile.lastName || '',
+        }))
+      })
       .catch(() => {})
 
     getAddresses(token)
@@ -197,6 +245,40 @@ export default function Checkout() {
       })
       .catch(() => {})
   }, [])
+
+  useEffect(() => {
+    if (!profilePhoneNumber) {
+      return
+    }
+
+    const digits = profilePhoneNumber.replace(/\D/g, '')
+    if (!digits) {
+      setProfilePhoneNumber(null)
+      return
+    }
+
+    const trimmedPhone = profilePhoneNumber.trim()
+    if (trimmedPhone.startsWith('+')) {
+      if (countries.length === 0) {
+        return
+      }
+
+      const matchedCountry = [...countries]
+        .sort((left, right) => right.dialCode.length - left.dialCode.length)
+        .find((country) => digits.startsWith(country.dialCode.replace(/\D/g, '')))
+
+      if (matchedCountry) {
+        const countryDigits = matchedCountry.dialCode.replace(/\D/g, '')
+        setPhoneCountryCode((current) => current || matchedCountry.code)
+        setContactPhone((current) => current || digits.slice(countryDigits.length))
+        setProfilePhoneNumber(null)
+        return
+      }
+    }
+
+    setContactPhone((current) => current || digits)
+    setProfilePhoneNumber(null)
+  }, [countries, profilePhoneNumber])
 
   useEffect(() => {
     let cancelled = false
@@ -292,6 +374,17 @@ export default function Checkout() {
       event.currentTarget.reportValidity()
       return
     }
+
+    const normalizedShippingAddress = normalizeShippingAddress(shippingAddress)
+    if (selectedAddressId === 'new') {
+      const shippingValidationError = validateShippingAddress(normalizedShippingAddress, countries)
+      if (shippingValidationError) {
+        setError(shippingValidationError)
+        setShippingAddress(normalizedShippingAddress)
+        return
+      }
+    }
+
     if (paymentMethod === 'card' && !paymentDetailsComplete) {
       setError(paymentDetailsError || 'Complete a valid card number, CVC, and expiry date before placing the order.')
       return
@@ -312,7 +405,7 @@ export default function Checkout() {
         addressId: selectedAddressId === 'new' ? undefined : selectedAddressId,
         shippingAddress:
           selectedAddressId === 'new'
-            ? { ...shippingAddress, phone: undefined }
+            ? { ...normalizedShippingAddress, phone: undefined }
             : undefined,
         shippingMethodId: selectedDeliveryOptionId || undefined,
         paymentMethod,
@@ -440,7 +533,23 @@ export default function Checkout() {
 
           <section className="checkout-section">
             <h2>Contact information</h2>
-            <div className="checkout-field-row">
+            <div className="checkout-field-grid">
+              <Input
+                label="First name"
+                id="contact-first-name"
+                required
+                maxLength={100}
+                value={shippingAddress.firstName}
+                onChange={(e) => updateShippingField('firstName', e.target.value)}
+              />
+              <Input
+                label="Last name"
+                id="contact-last-name"
+                required
+                maxLength={100}
+                value={shippingAddress.lastName}
+                onChange={(e) => updateShippingField('lastName', e.target.value)}
+              />
               <Input
                 label="Email"
                 id="contact-email"
@@ -515,22 +624,9 @@ export default function Checkout() {
             {selectedAddressId === 'new' && (
               <div className="checkout-field-grid">
                 <Input
-                  label="First name"
-                  id="shipping-first-name"
-                  required
-                  value={shippingAddress.firstName}
-                  onChange={(e) => updateShippingField('firstName', e.target.value)}
-                />
-                <Input
-                  label="Last name"
-                  id="shipping-last-name"
-                  required
-                  value={shippingAddress.lastName}
-                  onChange={(e) => updateShippingField('lastName', e.target.value)}
-                />
-                <Input
                   label="Company (optional)"
                   id="shipping-company"
+                  maxLength={120}
                   value={shippingAddress.companyName}
                   onChange={(e) => updateShippingField('companyName', e.target.value)}
                 />
@@ -538,12 +634,14 @@ export default function Checkout() {
                   label="Address line 1"
                   id="shipping-address-1"
                   required
+                  maxLength={160}
                   value={shippingAddress.addressLine1}
                   onChange={(e) => updateShippingField('addressLine1', e.target.value)}
                 />
                 <Input
                   label="Address line 2 (optional)"
                   id="shipping-address-2"
+                  maxLength={160}
                   value={shippingAddress.addressLine2}
                   onChange={(e) => updateShippingField('addressLine2', e.target.value)}
                 />
@@ -551,12 +649,14 @@ export default function Checkout() {
                   label="City"
                   id="shipping-city"
                   required
+                  maxLength={100}
                   value={shippingAddress.city}
                   onChange={(e) => updateShippingField('city', e.target.value)}
                 />
                 <Input
                   label="State (optional)"
                   id="shipping-state"
+                  maxLength={100}
                   value={shippingAddress.state}
                   onChange={(e) => updateShippingField('state', e.target.value)}
                 />
@@ -564,6 +664,7 @@ export default function Checkout() {
                   label="Postal code"
                   id="shipping-postal-code"
                   required
+                  maxLength={12}
                   pattern="[A-Za-z0-9][A-Za-z0-9 -]{1,11}"
                   title="Use 2 to 12 letters, numbers, spaces, or hyphens."
                   value={shippingAddress.postalCode}

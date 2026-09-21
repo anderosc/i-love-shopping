@@ -27,6 +27,8 @@ import com.backend.repository.UserRepository;
 import com.backend.service.OrderService;
 import com.backend.service.cart.GuestCartCookieService;
 
+import jakarta.validation.Valid;
+
 @RestController
 @RequestMapping("/api/orders")
 public class OrderController {
@@ -42,7 +44,7 @@ public class OrderController {
     public OrderResponse checkout(
             Authentication authentication,
             @CookieValue(name = GuestCartCookieService.COOKIE_NAME, required = false) String guestToken,
-            @RequestBody CheckoutRequest request) {
+            @Valid @RequestBody CheckoutRequest request) {
         return orderService.checkout(findAuthenticatedUser(authentication), guestToken, request);
     }
 

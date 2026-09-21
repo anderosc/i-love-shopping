@@ -72,7 +72,7 @@ class PaymentStatusConsumerTest {
     void successfulPaymentUpdatesStockAndCompletesOrder() {
         User user = user(9L, "shopper@example.com");
         Order order = order(7L, user, OrderStatus.PENDING_PAYMENT);
-        Product product = product(3L, "Notebook", 5);
+        Product product = product(3L, 5);
         OrderItem item = orderItem(order, product, 2);
         Payment payment = payment(order, "pi_123", PaymentStatus.PENDING);
 
@@ -90,7 +90,7 @@ class PaymentStatusConsumerTest {
         assertEquals(OrderStatus.PAYMENT_SUCCESSFUL, order.getStatus());
         assertEquals(PaymentStatus.SUCCESSFUL, payment.getStatus());
         assertEquals(3, product.getStockQuantity());
-        assertEquals(1, productRepository.saveCalls());
+        verify(productRepository).save(any(Product.class));
         verify(cartService).clearUserCart(user);
         verify(eventPublisher, atLeastOnce()).publishEvent(any(OrderConfirmationEmailRequested.class));
     }
@@ -99,7 +99,7 @@ class PaymentStatusConsumerTest {
     void failedInventoryCheckMarksPaymentAsFailedAndSendsFailureEmail() {
         User user = user(9L, "shopper@example.com");
         Order order = order(8L, user, OrderStatus.PENDING_PAYMENT);
-        Product product = product(3L, "Notebook", 1);
+        Product product = product(3L, 1);
         OrderItem item = orderItem(order, product, 2);
         Payment payment = payment(order, "pi_123", PaymentStatus.PENDING);
 

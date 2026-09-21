@@ -136,7 +136,7 @@ public class OrderService {
         Order order = new Order();
         order.setUser(user);
         order.setCurrency(DEFAULT_CURRENCY);
-        order.setContactEmail(request.contactEmail());
+        order.setContactEmail(request.contactEmail().trim());
         order.setContactPhone(normalizeRequiredPhone(request.contactPhone()));
         applyShippingAddress(order, user, request);
         DeliveryOption deliveryOption = applyDeliveryOption(order, request.shippingMethodId());
@@ -281,15 +281,15 @@ public class OrderService {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Address not found."));
             order.setShippingFirstName(address.getFirstName());
             order.setShippingLastName(address.getLastName());
-            order.setShippingCompanyName(address.getCompanyName());
-            order.setShippingAddressLine1(address.getAddressLine1());
-            order.setShippingAddressLine2(address.getAddressLine2());
-            order.setShippingCity(address.getCity());
-            order.setShippingState(address.getState());
-            order.setShippingPostalCode(address.getPostalCode());
-            order.setShippingCountryCode(address.getCountryCode());
+            order.setShippingCompanyName(normalizeOptionalText(address.getCompanyName()));
+            order.setShippingAddressLine1(address.getAddressLine1().trim());
+            order.setShippingAddressLine2(normalizeOptionalText(address.getAddressLine2()));
+            order.setShippingCity(address.getCity().trim());
+            order.setShippingState(normalizeOptionalText(address.getState()));
+            order.setShippingPostalCode(address.getPostalCode().trim());
+            order.setShippingCountryCode(address.getCountryCode().trim().toUpperCase(Locale.ROOT));
             validateShippingDetails(address.getPostalCode(), address.getCountryCode());
-            order.setShippingPhone(null);
+            order.setShippingPhone(normalizeOptionalPhone(address.getPhone(), "Shipping phone"));
             return;
         }
 
@@ -308,16 +308,16 @@ public class OrderService {
         }
         validateShippingDetails(shipping.postalCode(), shipping.countryCode());
 
-        order.setShippingFirstName(shipping.firstName());
-        order.setShippingLastName(shipping.lastName());
-        order.setShippingCompanyName(shipping.companyName());
-        order.setShippingAddressLine1(shipping.addressLine1());
-        order.setShippingAddressLine2(shipping.addressLine2());
-        order.setShippingCity(shipping.city());
-        order.setShippingState(shipping.state());
+        order.setShippingFirstName(shipping.firstName().trim());
+        order.setShippingLastName(shipping.lastName().trim());
+        order.setShippingCompanyName(normalizeOptionalText(shipping.companyName()));
+        order.setShippingAddressLine1(shipping.addressLine1().trim());
+        order.setShippingAddressLine2(normalizeOptionalText(shipping.addressLine2()));
+        order.setShippingCity(shipping.city().trim());
+        order.setShippingState(normalizeOptionalText(shipping.state()));
         order.setShippingPostalCode(shipping.postalCode().trim());
         order.setShippingCountryCode(shipping.countryCode().trim().toUpperCase(Locale.ROOT));
-        order.setShippingPhone(null);
+        order.setShippingPhone(normalizeOptionalPhone(shipping.phone(), "Shipping phone"));
     }
 
     private DeliveryOption applyDeliveryOption(Order order, UUID shippingMethodId) {
@@ -461,6 +461,14 @@ public class OrderService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Contact phone is required.");
         }
         return normalizeOptionalPhone(phone, "Contact phone");
+    }
+
+    private String normalizeOptionalText(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmedValue = value.trim();
+        return trimmedValue.isEmpty() ? null : trimmedValue;
     }
 
     private OrderResponse toResponse(Order order) {

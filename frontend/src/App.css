@@ -172,6 +172,22 @@
   font-size: 1rem;
 }
 
+.profile-settings-form select {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 1rem;
+  background: white;
+}
+
+.profile-phone-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
 .profile-settings-form .error-message,
 .profile-settings-form .success-message {
   margin: 0;
@@ -315,6 +331,10 @@
   }
 
   .recovery-code-list {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-phone-fields {
     grid-template-columns: 1fr;
   }
 }

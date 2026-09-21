@@ -53,6 +53,7 @@ import com.backend.repository.PaymentRepository;
 import com.backend.repository.ProductRepository;
 import com.backend.repository.RefundRepository;
 import com.backend.repository.ShipmentRepository;
+import com.backend.service.cart.CartService;
 
 class OrderServiceTest {
     private CartRepository cartRepository;
@@ -69,6 +70,7 @@ class OrderServiceTest {
     private ShipmentRepository shipmentRepository;
     private RefundRepository refundRepository;
     private ApplicationEventPublisher eventPublisher;
+    private CartService cartService;
     private OrderService orderService;
 
     @BeforeEach
@@ -87,6 +89,7 @@ class OrderServiceTest {
         shipmentRepository = mock(ShipmentRepository.class);
         refundRepository = mock(RefundRepository.class);
         eventPublisher = mock(ApplicationEventPublisher.class);
+        cartService = mock(CartService.class);
         orderService = new OrderService(
                 cartRepository,
                 cartItemRepository,
@@ -101,11 +104,12 @@ class OrderServiceTest {
                 orderStatusHistoryRepository,
                 shipmentRepository,
                 refundRepository,
-                eventPublisher);
+                eventPublisher,
+                cartService);
     }
 
     @Test
-    void checkoutCalculatesTotalsAndPublishesPaymentStatus() {
+    void checkoutCalculatesTotalsAndCompletesSuccessfulPayment() {
         User user = user(1L, "shopper@example.com");
         Cart cart = cart(5L, user);
         Product productOne = product(11L, "Notebook", "notebook", new BigDecimal("4.99"), 10);
@@ -123,6 +127,7 @@ class OrderServiceTest {
             when(deliveryOptionRepository.findById(deliveryOption.getId())).thenReturn(Optional.of(deliveryOption));
             when(paymentService.getPaymentResult("pi_123", new BigDecimal("24.98"), user, null))
                 .thenReturn(PaymentService.PaymentResult.success("pi_123"));
+        when(productRepository.findAllByIdInOrderByIdAscForUpdate(List.of(11L, 12L))).thenReturn(List.of(productOne, productTwo));
         when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> {
             Order order = invocation.getArgument(0);
             order.setId(42L);
@@ -150,6 +155,7 @@ class OrderServiceTest {
         when(orderStatusHistoryRepository.findByOrderIdOrderByCreatedAtAsc(42L)).thenReturn(List.of());
         when(shipmentRepository.findByOrderIdOrderByCreatedAtAsc(42L)).thenReturn(List.of());
         when(refundRepository.findByOrderIdOrderByCreatedAtDesc(42L)).thenReturn(List.of());
+        when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         CheckoutRequest request = new CheckoutRequest(
                 "shopper@example.com",
@@ -173,7 +179,7 @@ class OrderServiceTest {
                     OrderResponse response = orderService.checkout(user, null, request);
 
         assertEquals(42L, response.id());
-        assertEquals("PENDING_PAYMENT", response.status());
+        assertEquals("PAYMENT_SUCCESSFUL", response.status());
                     assertEquals(new BigDecimal("24.98"), response.total());
         assertEquals("pi_123", response.paymentReference());
         assertEquals(2, response.items().size());
@@ -184,11 +190,10 @@ class OrderServiceTest {
         assertEquals(new BigDecimal("20.48"), savedOrder.get().getSubtotal());
                     assertEquals(new BigDecimal("4.50"), savedOrder.get().getShippingCost());
         assertEquals(PaymentStatus.SUCCESSFUL, savedPayment.get().getStatus());
-
-        var eventCaptor = org.mockito.ArgumentCaptor.forClass(PaymentStatusRequested.class);
-        verify(eventPublisher).publishEvent(eventCaptor.capture());
-        assertEquals(42L, eventCaptor.getValue().orderId());
-        assertEquals(PaymentStatus.SUCCESSFUL, eventCaptor.getValue().status());
+        assertNotNull(savedOrder.get().getPlacedAt());
+        assertEquals(8, productOne.getStockQuantity());
+        assertEquals(7, productTwo.getStockQuantity());
+        verify(cartService).clear(user, null);
     }
 
     @Test
@@ -245,6 +250,43 @@ class OrderServiceTest {
         verify(orderRepository, atLeastOnce()).save(any(Order.class));
         verify(orderStatusHistoryRepository, atLeastOnce()).save(any());
         verify(eventPublisher, atLeastOnce()).publishEvent(any(OrderConfirmationEmailRequested.class));
+    }
+
+    @Test
+    void rejectsCheckoutWithInvalidShippingAddress() {
+        User user = user(1L, "shopper@example.com");
+        Cart cart = cart(5L, user);
+        Product product = product(11L, "Notebook", "notebook", new BigDecimal("4.99"), 10);
+
+        when(cartRepository.findByUserId(1L)).thenReturn(Optional.of(cart));
+        when(cartItemRepository.findByCartIdOrderByCreatedAtAsc(5L)).thenReturn(List.of(cartItem(cart, product, 1)));
+
+        CheckoutRequest request = new CheckoutRequest(
+                "shopper@example.com",
+                "+14155550123",
+                null,
+                new CheckoutAddressRequest(
+                        "Jane",
+                        "Doe",
+                        null,
+                        "123 Main St",
+                        null,
+                        "New York",
+                        null,
+                        "!",
+                        "US",
+                        null),
+                java.util.UUID.randomUUID(),
+                "card",
+                "pi_123");
+
+        when(countryPhoneService.isSupportedCountry("US")).thenReturn(true);
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> orderService.checkout(user, null, request));
+
+        assertEquals(400, exception.getStatusCode().value());
+        assertEquals("Enter a valid postal code.", exception.getReason());
     }
 
     private User user(Long id, String email) {
