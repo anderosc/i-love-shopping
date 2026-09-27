@@ -18,6 +18,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import com.backend.dto.ProductImportJobResponse;
 import com.backend.dto.ProductRequest;
 import com.backend.entity.ImportStatus;
@@ -37,18 +41,30 @@ public class ProductImportService {
         this.productService = productService;
     }
 
-    public ProductImportJobResponse importCsv(MultipartFile file, User uploadedBy) {
+    public ProductImportJobResponse importProducts(MultipartFile file, User uploadedBy) {
         if (uploadedBy == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Admin user could not be resolved.");
         }
         if (file == null || file.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A CSV file is required.");
-        }
-        String filename = file.getOriginalFilename() == null ? "products.csv" : file.getOriginalFilename();
-        if (!filename.toLowerCase(Locale.ROOT).endsWith(".csv")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only CSV product imports are supported.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A product import file is required.");
         }
 
+        String filename = file.getOriginalFilename() == null ? "products.csv" : file.getOriginalFilename();
+        String lowerName = filename.toLowerCase(Locale.ROOT);
+        if (lowerName.endsWith(".csv")) {
+            return importCsv(file, uploadedBy, filename);
+        }
+        if (lowerName.endsWith(".json")) {
+            return importJson(file, uploadedBy, filename);
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only CSV or JSON product imports are supported.");
+    }
+
+    public ProductImportJobResponse importCsv(MultipartFile file, User uploadedBy) {
+        return importCsv(file, uploadedBy, file.getOriginalFilename() == null ? "products.csv" : file.getOriginalFilename());
+    }
+
+    private ProductImportJobResponse importCsv(MultipartFile file, User uploadedBy, String filename) {
         ProductImportJob job = new ProductImportJob();
         job.setUploadedBy(uploadedBy);
         job.setFilename(filename);
@@ -106,6 +122,68 @@ public class ProductImportService {
             productImportJobRepository.save(job);
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Could not read the uploaded CSV file.", exception);
         }
+    }
+
+    private ProductImportJobResponse importJson(MultipartFile file, User uploadedBy, String filename) {
+        ProductImportJob job = new ProductImportJob();
+        job.setUploadedBy(uploadedBy);
+        job.setFilename(filename);
+        job.setFormat("json");
+        job.setStatus(ImportStatus.PROCESSING);
+        job.setStartedAt(LocalDateTime.now());
+        productImportJobRepository.save(job);
+
+        try {
+            ObjectMapper objectMapper = new ObjectMapper();
+            JsonNode root = objectMapper.readTree(file.getInputStream());
+            List<ProductRequest> products = parseJsonProductRequests(root, objectMapper);
+
+            int totalRows = products.size();
+            int successfulRows = 0;
+            int failedRows = 0;
+            List<String> errors = new ArrayList<>();
+
+            for (int index = 0; index < products.size(); index += 1) {
+                ProductRequest request = products.get(index);
+                try {
+                    productService.create(request);
+                    successfulRows += 1;
+                } catch (RuntimeException exception) {
+                    failedRows += 1;
+                    errors.add("Row " + (index + 1) + ": " + exception.getMessage());
+                }
+            }
+
+            job.setTotalRows(totalRows);
+            job.setSuccessfulRows(successfulRows);
+            job.setFailedRows(failedRows);
+            job.setErrorReport(errors.isEmpty() ? null : errors.stream().limit(20).collect(Collectors.joining("\n")));
+            job.setCompletedAt(LocalDateTime.now());
+            job.setStatus(failedRows == 0 ? ImportStatus.COMPLETED : successfulRows == 0 ? ImportStatus.FAILED : ImportStatus.PARTIALLY_COMPLETED);
+            return ProductImportJobResponse.from(productImportJobRepository.save(job));
+        } catch (IOException exception) {
+            job.setStatus(ImportStatus.FAILED);
+            job.setCompletedAt(LocalDateTime.now());
+            job.setErrorReport("Could not read the uploaded JSON file.");
+            productImportJobRepository.save(job);
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Could not read the uploaded JSON file.", exception);
+        }
+    }
+
+    private List<ProductRequest> parseJsonProductRequests(JsonNode root, ObjectMapper objectMapper) {
+        if (root == null || root.isNull()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The JSON file is empty.");
+        }
+
+        if (root.isArray()) {
+            return objectMapper.convertValue(root, new TypeReference<List<ProductRequest>>() {});
+        }
+
+        if (root.has("products")) {
+            return objectMapper.convertValue(root.get("products"), new TypeReference<List<ProductRequest>>() {});
+        }
+
+        return List.of(objectMapper.convertValue(root, ProductRequest.class));
     }
 
     public List<ProductImportJobResponse> findJobs() {

@@ -32,7 +32,7 @@ import com.backend.service.ProductImportService;
 
 @RestController
 @RequestMapping("/api/admin")
-@PreAuthorize("hasAuthority('ROLE_ADMIN')")
+@PreAuthorize("@adminAccessChecker.isAdminWithTwoFactor(authentication)")
 public class AdminController {
     private final AdminService adminService;
     private final ProductImportService productImportService;
@@ -124,7 +124,7 @@ public class AdminController {
     public ProductImportJobResponse importProducts(
             Authentication authentication,
             @RequestParam("file") MultipartFile file) {
-        return productImportService.importCsv(file, adminService.resolveAuthenticatedUser(authentication));
+        return productImportService.importProducts(file, adminService.resolveAuthenticatedUser(authentication));
     }
 
     @GetMapping("/product-import-jobs")

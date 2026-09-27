@@ -13,16 +13,15 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
-import org.springframework.security.config.annotation.authorization.EnableMultiFactorAuthentication;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
-import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.access.HttpStatusAccessDeniedHandler;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.authorization.AuthorizationDecision;
@@ -46,6 +45,8 @@ import com.backend.service.auth.CustomOidcUserService;
 import com.backend.service.auth.RefreshTokenCookieService;
 import com.backend.service.auth.RefreshTokenService;
 import com.backend.repository.RevokedAccessTokenRepository;
+import com.backend.security.AdminAccessChecker;
+import com.backend.security.RateLimitingFilter;
 
 @Configuration
 @EnableMethodSecurity
@@ -67,13 +68,16 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity httpSecurity,
-            JwtAuthenticationConverter jwtAuthenticationConverter, 
+            JwtAuthenticationConverter jwtAuthenticationConverter,
             CustomOidcUserService customOidcUserService,
             RefreshTokenService refreshTokenService,
             RefreshTokenCookieService refreshTokenCookieService,
-            @Value("${app.frontend-url}") String frontendUrl) {
+            RateLimitingFilter rateLimitingFilter,
+            @Value("${app.frontend-url}") String frontendUrl,
+            AdminAccessChecker adminAccessChecker) {
 
-        httpSecurity.cors(cors -> cors.configurationSource(corsConfigurationSource(frontendUrl)))
+        httpSecurity.addFilterBefore(rateLimitingFilter, UsernamePasswordAuthenticationFilter.class)
+                .cors(cors -> cors.configurationSource(corsConfigurationSource(frontendUrl)))
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
@@ -107,23 +111,51 @@ public class SecurityConfig {
                                 "/api/brands/**",
                                 "/api/delivery-options/**"
                         ).permitAll()
-                                .requestMatchers("/2fa/login/verify").authenticated()
-                                                .anyRequest().access((authentication, context) -> {
-                                                        org.springframework.security.core.Authentication currentAuthentication = authentication.get();
-                                                        if (currentAuthentication == null
-                                                                        || !currentAuthentication.isAuthenticated()
-                                                                        || currentAuthentication instanceof org.springframework.security.authentication.AnonymousAuthenticationToken) {
-                                                                return new AuthorizationDecision(false);
-                                                        }
+                        .requestMatchers("/api/admin/**").access((authentication, context) -> {
+                                org.springframework.security.core.Authentication currentAuthentication = authentication.get();
+                                if (currentAuthentication == null
+                                        || !currentAuthentication.isAuthenticated()
+                                        || currentAuthentication instanceof org.springframework.security.authentication.AnonymousAuthenticationToken) {
+                                        return new AuthorizationDecision(false);
+                                }
 
-                                                        Object principal = currentAuthentication.getPrincipal();
-                                                        if (principal instanceof org.springframework.security.oauth2.jwt.Jwt jwt
-                                                                        && Boolean.TRUE.equals(jwt.getClaim("twoFactorPending"))) {
-                                                                return new AuthorizationDecision(false);
-                                                        }
+                                if (!currentAuthentication.getAuthorities().stream()
+                                        .anyMatch(grantedAuthority -> "ROLE_ADMIN".equals(grantedAuthority.getAuthority()))) {
+                                    return new AuthorizationDecision(false);
+                                }
 
-                                                        return new AuthorizationDecision(true);
-                                                })
+                                if (adminAccessChecker.requiresAdminTwoFactor(currentAuthentication)) {
+                                    return new AuthorizationDecision(false);
+                                }
+
+                                return new AuthorizationDecision(true);
+                        })
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/products").access((authentication, context) -> {
+                                org.springframework.security.core.Authentication currentAuthentication = authentication.get();
+                                if (currentAuthentication == null || !currentAuthentication.isAuthenticated()) {
+                                    return new AuthorizationDecision(false);
+                                }
+                                return new AuthorizationDecision(currentAuthentication.getAuthorities().stream()
+                                        .anyMatch(grantedAuthority -> "ROLE_ADMIN".equals(grantedAuthority.getAuthority()))
+                                        && !adminAccessChecker.requiresAdminTwoFactor(currentAuthentication));
+                        })
+                        .requestMatchers("/2fa/login/verify").authenticated()
+                        .anyRequest().access((authentication, context) -> {
+                                org.springframework.security.core.Authentication currentAuthentication = authentication.get();
+                                if (currentAuthentication == null
+                                                || !currentAuthentication.isAuthenticated()
+                                                || currentAuthentication instanceof org.springframework.security.authentication.AnonymousAuthenticationToken) {
+                                        return new AuthorizationDecision(false);
+                                }
+
+                                Object principal = currentAuthentication.getPrincipal();
+                                if (principal instanceof org.springframework.security.oauth2.jwt.Jwt jwt
+                                                && Boolean.TRUE.equals(jwt.getClaim("twoFactorPending"))) {
+                                        return new AuthorizationDecision(false);
+                                }
+
+                                return new AuthorizationDecision(true);
+                        })
                 )
                 .oauth2Login(oauth -> 
                         oauth.userInfoEndpoint(userInfo -> 

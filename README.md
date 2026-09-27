@@ -59,6 +59,91 @@ A modern, secure, full-stack Business-to-Consumer (B2C) e-commerce platform buil
 - **Dynamic Attribute System:** Flexible key-value attribute definition (`TEXT`, `NUMBER`, `SELECT`, `BOOLEAN`) for varied product categories.
 - **Image Storage & Serving:** Multipart image upload with local persistent disk storage and metadata persistence.
 
+### 3. Bulk Product Upload
+Admins can upload product data in bulk using either CSV or JSON files from the admin panel. The upload endpoint supports a single file submission and records the results in an import job so admins can review counts and failures after processing.
+
+#### Supported file types
+- CSV (`.csv`)
+- JSON (`.json`)
+
+#### Where it is used
+- Admin UI: bulk upload area in the admin dashboard
+- API: `POST /api/admin/products/import`
+- Import tracking: `GET /api/admin/product-import-jobs`
+
+#### CSV format
+CSV files must include a header row and the following required fields:
+- `categoryId`
+- `name`
+- `slug`
+- `sku`
+- `price`
+
+Optional fields supported by the import logic include:
+- `brand`
+- `description`
+- `rating`
+- `stockQuantity`
+- `active`
+
+Example:
+
+```csv
+categoryId,name,slug,sku,price,brand,description,rating,stockQuantity,active
+1,Wireless Headphones,wireless-headphones,WH-100,129.99,AudioPro,Noise-cancelling over-ear headphones,4.8,25,true
+2,Smart Watch,smart-watch,SW-210,219.00,FitTech,Water-resistant wearable device,4.6,18,true
+```
+
+The server reads the header row, validates required columns, maps each row to a product request, and creates each product through the normal product service so the same validation and persistence rules are applied as in a normal admin create flow.
+
+#### JSON format
+JSON files can be either:
+
+1. A single product object
+2. An array of product objects
+3. An object with a `products` array
+
+Example:
+
+```json
+[
+  {
+    "categoryId": 1,
+    "name": "Wireless Headphones",
+    "slug": "wireless-headphones",
+    "sku": "WH-100",
+    "price": 129.99,
+    "brand": "AudioPro",
+    "description": "Noise-cancelling over-ear headphones",
+    "rating": 4.8,
+    "stockQuantity": 25,
+    "active": true
+  }
+]
+```
+
+#### Import behavior and status
+- Files are rejected if they are empty or use an unsupported extension.
+- Rows with invalid values are counted as failed rows and reported back in the import job.
+- Successful rows are created immediately.
+- Import jobs record:
+  - file name
+  - file format (CSV or JSON)
+  - total rows
+  - successful rows
+  - failed rows
+  - completion status
+  - error summary for failed entries
+
+#### Admin workflow
+1. Sign in as an admin with 2FA enabled.
+2. Open the admin dashboard and go to the bulk upload section.
+3. Choose a CSV or JSON product file.
+4. Submit the upload.
+5. Review the import job details in the job list to confirm totals and any row-level issues.
+
+This bulk import flow is designed to make catalog updates fast while keeping validation consistent with the regular product creation process.
+
 ---
 
 ## Entity Relationship Diagram (ERD)

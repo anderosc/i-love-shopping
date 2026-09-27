@@ -504,14 +504,14 @@ export default function AdminPage() {
             <div className="admin-card-header">
               <div>
                 <h2>Bulk Uploads</h2>
-                <p>Import products from CSV with columns: categoryId, name, slug, sku, price, brand, description, rating, stockQuantity, active.</p>
+                <p>Import products from CSV or JSON files. CSV columns supported: categoryId, name, slug, sku, price, brand, description, rating, stockQuantity, active.</p>
               </div>
             </div>
 
             <form className="admin-form" onSubmit={handleImportProducts}>
               <label>
                 Product CSV file
-                <input type="file" accept=".csv,text/csv" onChange={(event) => setImportFile(event.target.files?.[0] ?? null)} />
+                <input type="file" accept=".csv,.json,text/csv,application/json" onChange={(event) => setImportFile(event.target.files?.[0] ?? null)} />
               </label>
               <div className="admin-actions-row">
                 <button type="submit" className="admin-primary-btn" disabled={importingProducts || !importFile}>
