@@ -1,0 +1,41 @@
+[
+  {
+    "product_id": 300,
+    "category_id": 1,
+    "brand": "Example Brand",
+    "name": "Sample Product",
+    "slug": "sample-product",
+    "sku": "SKU-001",
+    "description": "A sample product for bulk import.",
+    "price": 49.99,
+    "rating": 4.5,
+    "stock_quantity": 25,
+    "active": true
+  },
+  {
+    "product_id": 301,
+    "category_id": 1,
+    "brand": "Example Brand",
+    "name": "Another Sample",
+    "slug": "another-sample",
+    "sku": "SKU-002",
+    "description": "Another sample product for bulk import.",
+    "price": 69.99,
+    "rating": 4.2,
+    "stock_quantity": 18,
+    "active": true
+  },
+  {
+    "product_id": 305,
+    "category_id": 2,
+    "brand": "Example Brand",
+    "name": "Office Essentials",
+    "slug": "office-essentials",
+    "sku": "SKU-003",
+    "description": "A useful product for daily office tasks.",
+    "price": 89,
+    "rating": 4.7,
+    "stock_quantity": 12,
+    "active": true
+  }
+]

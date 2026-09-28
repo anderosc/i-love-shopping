@@ -1,0 +1,6 @@
+product_id,category_id,brand,name,slug,sku,description,price,rating,stock_quantity,active
+333,1,Example Brand,Sample Product,sample-product,SKU-001,"A sample product for bulk import.",49.99,4.50,25,true
+442,1,Example Brand,Another Sample,another-sample,SKU-002,"Another sample product for bulk import.",69.99,4.20,18,true
+243,2,Example Brand,Office Essentials,office-essentials,SKU-003,"A useful product for daily office tasks.",89.00,4.70,12,true
+344,2,Example Brand,Comfort Item,comfort-item,SKU-004,"Comfort-focused product example.",39.50,4.10,30,true
+235,3,Example Brand,Daily Favorite,daily-favorite,SKU-005,"Good everyday product example.",59.00,4.60,20,true
