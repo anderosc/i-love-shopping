@@ -1,3 +1,5 @@
+import type { OrderStatus, OrderStatusHistoryEntry } from './order'
+
 export interface DeliveryOption {
   id: string
   name: string
@@ -23,11 +25,12 @@ export interface AdminOrder {
   id: number
   orderNumber: string
   userEmail: string
-  status: string
+  status: OrderStatus
   currency: string
   total: number
   estimatedDeliveryFrom: string | null
   estimatedDeliveryTo: string | null
+  statusHistory: OrderStatusHistoryEntry[]
   createdAt: string
   placedAt: string | null
   cancelledAt: string | null
@@ -47,7 +50,6 @@ export interface AdminUser {
 export interface AdminProduct {
   id: number
   categoryId: number
-  brandId: string | null
   brand: string | null
   name: string
   slug: string
@@ -99,4 +101,25 @@ export interface ProductImportJob {
   createdAt: string
   startedAt: string | null
   completedAt: string | null
+}
+
+export interface AdminRefund {
+  id: number
+  orderId: number
+  orderNumber: string
+  userEmail: string | null
+  orderStatus: string
+  currency: string
+  amount: number
+  reason: string | null
+  status: string
+  providerRefundId: string | null
+  createdBy: string | null
+  createdAt: string
+  processedAt: string | null
+}
+
+export interface AdminRefundInput {
+  amount: number | null
+  reason: string
 }

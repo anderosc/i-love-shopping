@@ -1,11 +1,9 @@
 package com.backend.dto;
 
 import java.math.BigDecimal;
-import java.util.UUID;
 
 public record ProductRequest(
         Long categoryId,
-        UUID brandId,
         String brand,
         String name,
         String slug,

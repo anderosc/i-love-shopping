@@ -42,7 +42,7 @@ public class ProductImageController {
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("@adminAccessChecker.isAdminWithTwoFactor(authentication)")
     public ProductImageResponse create(
             @RequestParam("productId") Long productId,
             @RequestParam("image") MultipartFile image,
@@ -66,7 +66,7 @@ public class ProductImageController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("@adminAccessChecker.isAdminWithTwoFactor(authentication)")
     public void delete(@PathVariable Long id) {
         imageService.delete(id);
     }

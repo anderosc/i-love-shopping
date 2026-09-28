@@ -1,5 +1,6 @@
 import { apiFetch } from '../config/apiconfig'
-import type { AdminOrder, AdminProduct, AdminProductInput, AdminReview, AdminUser, DeliveryOption, DeliveryOptionInput, ProductImportJob } from '../types/admin'
+import type { AdminOrder, AdminProduct, AdminProductInput, AdminRefund, AdminRefundInput, AdminReview, AdminUser, DeliveryOption, DeliveryOptionInput, ProductImportJob } from '../types/admin'
+import type { Category, ProductImage } from '../types/catalog'
 
 async function request<T>(path: string, token: string, options?: RequestInit): Promise<T> {
   const response = await apiFetch(path, {
@@ -20,7 +21,12 @@ async function request<T>(path: string, token: string, options?: RequestInit): P
     return undefined as T
   }
 
-  return response.json() as Promise<T>
+  const text = await response.text()
+  if (!text) {
+    return undefined as T
+  }
+
+  return JSON.parse(text) as T
 }
 
 export function getAdminDeliveryOptions(token: string): Promise<DeliveryOption[]> {
@@ -101,6 +107,12 @@ export function getAdminReviews(token: string): Promise<AdminReview[]> {
   return request('/api/admin/reviews', token)
 }
 
+export function approveAdminReview(token: string, id: number): Promise<void> {
+  return request(`/api/admin/reviews/${id}/approve`, token, {
+    method: 'PUT',
+  })
+}
+
 export function deleteAdminReview(token: string, id: number): Promise<void> {
   return request(`/api/admin/reviews/${id}`, token, {
     method: 'DELETE',
@@ -127,4 +139,87 @@ export async function importAdminProducts(token: string, file: File): Promise<Pr
 
 export function getAdminProductImportJobs(token: string): Promise<ProductImportJob[]> {
   return request('/api/admin/product-import-jobs', token)
+}
+
+export function getAdminProductImages(token: string, productId: number): Promise<ProductImage[]> {
+  return request(`/api/product-images/product/${productId}`, token)
+}
+
+export interface ProductImageUploadInput {
+  productId: number
+  image: File
+  altText?: string
+  sortOrder?: number
+  primaryImage?: boolean
+}
+
+export async function uploadAdminProductImage(token: string, payload: ProductImageUploadInput): Promise<ProductImage> {
+  const formData = new FormData()
+  formData.append('productId', String(payload.productId))
+  formData.append('image', payload.image)
+  if (payload.altText) formData.append('altText', payload.altText)
+  if (payload.sortOrder !== undefined) formData.append('sortOrder', String(payload.sortOrder))
+  if (payload.primaryImage !== undefined) formData.append('primaryImage', String(payload.primaryImage))
+
+  const response = await apiFetch('/api/product-images', {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    body: formData,
+  })
+
+  if (!response.ok) {
+    const message = await response.text()
+    throw new Error(message || `Image upload failed (${response.status}).`)
+  }
+
+  return response.json() as Promise<ProductImage>
+}
+
+export function deleteAdminProductImage(token: string, id: number): Promise<void> {
+  return request(`/api/product-images/${id}`, token, {
+    method: 'DELETE',
+  })
+}
+
+export interface CategoryInput {
+  parentId: number | null
+  name: string
+  slug: string
+  description: string
+  active: boolean
+}
+
+export function getAdminCategories(token: string): Promise<Category[]> {
+  return request('/api/categories', token)
+}
+
+export function createAdminCategory(token: string, payload: CategoryInput): Promise<Category> {
+  return request('/api/categories', token, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function updateAdminCategory(token: string, id: number, payload: CategoryInput): Promise<Category> {
+  return request(`/api/categories/${id}`, token, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function deleteAdminCategory(token: string, id: number): Promise<void> {
+  return request(`/api/categories/${id}`, token, {
+    method: 'DELETE',
+  })
+}
+
+export function getAdminRefunds(token: string): Promise<AdminRefund[]> {
+  return request('/api/admin/refunds', token)
+}
+
+export function createAdminRefund(token: string, orderId: number, payload: AdminRefundInput): Promise<AdminRefund> {
+  return request(`/api/admin/orders/${orderId}/refunds`, token, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
 }

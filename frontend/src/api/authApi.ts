@@ -4,6 +4,7 @@ type ApiResponse = {
   token?: string
   accessToken?: string
   requiresTwoFactor?: boolean
+  requiresAdminTwoFactor?: boolean
   challengeToken?: string
   message?: string
   error?: string

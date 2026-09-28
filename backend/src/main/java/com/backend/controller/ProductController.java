@@ -2,7 +2,6 @@ package com.backend.controller;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.UUID;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -31,13 +30,12 @@ public class ProductController {
     public List<ProductResponse> findAll(
             @RequestParam(required = false) String query,
             @RequestParam(required = false) Long categoryId,
-            @RequestParam(required = false) String brand,
             @RequestParam(required = false) BigDecimal minPrice,
             @RequestParam(required = false) BigDecimal maxPrice,
             @RequestParam(required = false) Boolean inStock,
             @RequestParam(required = false) String sortBy,
             @RequestParam(required = false) String sortDirection) {
-        return productService.search(query, categoryId, brand, minPrice, maxPrice, inStock, sortBy, sortDirection);
+        return productService.search(query, categoryId, minPrice, maxPrice, inStock, sortBy, sortDirection);
     }
 
     @GetMapping("/{id}")
@@ -51,13 +49,13 @@ public class ProductController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("@adminAccessChecker.isAdminWithTwoFactor(authentication)")
     public ProductResponse create(@RequestBody ProductRequest request) {
         return productService.create(request);
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("@adminAccessChecker.isAdminWithTwoFactor(authentication)")
     public void delete(@PathVariable Long id) {
         productService.delete(id);
     }

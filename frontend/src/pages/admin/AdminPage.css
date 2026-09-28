@@ -13,6 +13,60 @@
   gap: 24px;
 }
 
+.admin-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+}
+
+.admin-nav a {
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-weight: 700;
+  color: #334155;
+  text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.admin-nav a:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.admin-nav a.active {
+  background: linear-gradient(135deg, #0f4c5c 0%, #14532d 100%);
+  color: #fff;
+}
+
+.admin-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
+}
+
+.admin-menu-card {
+  display: grid;
+  gap: 8px;
+  padding: 24px;
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.admin-menu-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 22px 52px rgba(15, 23, 42, 0.12);
+}
+
+.admin-menu-card p {
+  margin: 0;
+}
+
 .admin-hero,
 .admin-card {
   background: rgba(255, 255, 255, 0.92);
@@ -103,6 +157,10 @@
   margin-bottom: 18px;
 }
 
+.admin-users-toolbar {
+  align-items: end;
+}
+
 .admin-form,
 .admin-list,
 .admin-user-grid,
@@ -124,6 +182,25 @@
 .admin-form select,
 .admin-order-card input,
 .admin-order-card select {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 14px;
+  border: 1px solid #cbd5e1;
+  padding: 12px 14px;
+  background: #fff;
+  color: #111827;
+  font: inherit;
+}
+
+.admin-users-search {
+  display: grid;
+  gap: 8px;
+  min-width: min(320px, 100%);
+  font-weight: 600;
+  color: #111827;
+}
+
+.admin-users-search input {
   width: 100%;
   box-sizing: border-box;
   border-radius: 14px;
@@ -240,6 +317,76 @@
   color: #475569;
 }
 
+.admin-order-history {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.admin-order-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.admin-order-results-summary {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.admin-order-history summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.admin-order-history summary::-webkit-details-marker {
+  display: none;
+}
+
+.admin-order-history p {
+  margin: 0;
+}
+
+.admin-order-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.admin-order-history-list li {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+}
+
+.admin-order-history-status {
+  font-weight: 700;
+  color: #111827;
+}
+
+.admin-order-history-list time {
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
 .admin-status-chip {
   display: inline-flex;
   align-items: center;
@@ -263,6 +410,11 @@
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 }
 
+.admin-users-pagination {
+  justify-content: center;
+  margin-top: 18px;
+}
+
 .admin-grid-products {
   grid-template-columns: 1.15fr 0.85fr;
 }
@@ -270,6 +422,61 @@
 .admin-list-scrollable {
   max-height: 420px;
   overflow: auto;
+}
+
+.admin-select-item {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+
+.admin-select-item:hover {
+  border-color: #94a3b8;
+}
+
+.admin-select-item.selected {
+  border-color: #0f172a;
+  box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.15);
+}
+
+.admin-image-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.admin-image-card {
+  margin: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-image-card img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  display: block;
+  background: #f1f5f9;
+}
+
+.admin-image-card figcaption {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: #475569;
+}
+
+.admin-image-card figcaption p {
+  margin: 4px 0 0;
 }
 
 .admin-empty-state {
@@ -342,6 +549,15 @@
   .admin-order-head,
   .admin-user-head,
   .admin-review-head {
+    flex-direction: column;
+  }
+
+  .admin-order-toolbar,
+  .admin-order-history summary {
+    align-items: start;
+  }
+
+  .admin-order-history summary {
     flex-direction: column;
   }
 

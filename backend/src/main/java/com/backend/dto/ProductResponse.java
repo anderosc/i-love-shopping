@@ -2,14 +2,12 @@ package com.backend.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.UUID;
 
 import com.backend.entity.Product;
 
 public record ProductResponse(
         Long id,
         Long categoryId,
-        UUID brandId,
         String brand,
         String name,
         String slug,
@@ -34,7 +32,6 @@ public record ProductResponse(
         return new ProductResponse(
                 product.getId(),
                 product.getCategory().getId(),
-                product.getBrandId(),
                 product.getBrand(),
                 product.getName(),
                 product.getSlug(),

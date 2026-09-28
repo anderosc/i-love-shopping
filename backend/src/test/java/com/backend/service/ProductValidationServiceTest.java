@@ -48,7 +48,7 @@ class ProductValidationServiceTest {
     }
 
     private ProductRequest request(BigDecimal price, Integer stockQuantity, BigDecimal rating) {
-        return new ProductRequest(1L, null, "Example", "Product", "product", "SKU-1", "Description",
+        return new ProductRequest(1L, "Example", "Product", "product", "SKU-1", "Description",
                 price, rating, stockQuantity, null, null, null, null, null, null, null, null, true);
     }
 }

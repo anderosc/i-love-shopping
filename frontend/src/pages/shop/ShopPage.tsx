@@ -1,26 +1,29 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { getBrands, getCategories, getProductImages, getProducts } from '../../api/catalogApi'
-import { mediaUrl } from '../../config/apiconfig'
+import { Link, useSearchParams } from 'react-router-dom'
+import { getCategories, getProductImages, getProducts } from '../../api/catalogApi'
+import { mediaUrl, PRODUCT_PLACEHOLDER_IMAGE } from '../../config/apiconfig'
 import { useCart } from '../../context/useCart'
-import type { Brand, Category, Product, ProductImage } from '../../types/catalog'
+import type { Category, Product, ProductImage } from '../../types/catalog'
 import './ShopPage.css'
 
 export default function ShopPage() {
   const { cart, addItem } = useCart()
+  const [searchParams, setSearchParams] = useSearchParams()
   const productsPerPage = 8
   const [categories, setCategories] = useState<Category[]>([])
-  const [brands, setBrands] = useState<Brand[]>([])
   const [products, setProducts] = useState<Product[]>([])
   const [images, setImages] = useState<Record<string, string>>({})
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null)
   const [expandedCategoryIds, setExpandedCategoryIds] = useState<Set<number>>(new Set())
-  const [searchQuery, setSearchQuery] = useState('')
-  const [selectedBrand, setSelectedBrand] = useState<string>('')
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get('query') ?? '')
   const [minPrice, setMinPrice] = useState<string>('')
   const [maxPrice, setMaxPrice] = useState<string>('')
   const [inStockOnly, setInStockOnly] = useState<boolean>(false)
   const [sortBy, setSortBy] = useState<string>('relevance')
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>(() => {
+    if (typeof window === 'undefined') return 'grid'
+    return window.localStorage.getItem('shopViewMode') === 'list' ? 'list' : 'grid'
+  })
   const [currentPage, setCurrentPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -73,13 +76,11 @@ export default function ShopPage() {
         sortDir = 'desc'
       }
 
-      const [categoriesData, brandsData, productsData, imagesData] = await Promise.all([
+      const [categoriesData, productsData, imagesData] = await Promise.all([
         getCategories(),
-        getBrands(),
         getProducts({
           query: searchQuery || undefined,
           categoryId: selectedCategoryId || undefined,
-          brand: selectedBrand || undefined,
           minPrice: minPrice ? Number(minPrice) : undefined,
           maxPrice: maxPrice ? Number(maxPrice) : undefined,
           inStock: inStockOnly || undefined,
@@ -90,7 +91,6 @@ export default function ShopPage() {
       ])
 
       setCategories(categoriesData)
-      setBrands(brandsData)
       setProducts(productsData)
 
       const imageMap: Record<string, string> = {}
@@ -112,11 +112,30 @@ export default function ShopPage() {
       void loadData()
     }, 200)
     return () => clearTimeout(timer)
-  }, [selectedCategoryId, searchQuery, selectedBrand, minPrice, maxPrice, inStockOnly, sortBy])
+  }, [selectedCategoryId, searchQuery, minPrice, maxPrice, inStockOnly, sortBy])
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [selectedCategoryId, searchQuery, selectedBrand, minPrice, maxPrice, inStockOnly, sortBy])
+  }, [selectedCategoryId, searchQuery, minPrice, maxPrice, inStockOnly, sortBy])
+
+  useEffect(() => {
+    window.localStorage.setItem('shopViewMode', viewMode)
+  }, [viewMode])
+
+  useEffect(() => {
+    const trimmed = searchQuery.trim()
+    if ((searchParams.get('query') ?? '') === trimmed) {
+      return
+    }
+    const next = new URLSearchParams(searchParams)
+    if (trimmed) {
+      next.set('query', trimmed)
+    } else {
+      next.delete('query')
+    }
+    setSearchParams(next, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery])
 
   const parentCategories = useMemo(() => {
     return categories.filter((c) => !c.parentId)
@@ -172,7 +191,6 @@ export default function ShopPage() {
   const clearFilters = () => {
     setSelectedCategoryId(null)
     setSearchQuery('')
-    setSelectedBrand('')
     setMinPrice('')
     setMaxPrice('')
     setInStockOnly(false)
@@ -289,23 +307,6 @@ export default function ShopPage() {
               </div>
             </div>
 
-            {/* Brand Filter */}
-            <div className="filter-group">
-              <h3 className="filter-group-title">Brand</h3>
-              <select
-                value={selectedBrand}
-                onChange={(e) => setSelectedBrand(e.target.value)}
-                className="filter-select"
-              >
-                <option value="">All Brands</option>
-                {brands.map((brand) => (
-                  <option key={brand.id} value={brand.name}>
-                    {brand.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
             {/* In Stock Filter */}
             <div className="filter-group">
               <label className="checkbox-label">
@@ -328,13 +329,33 @@ export default function ShopPage() {
               </div>
 
               <div className="products-toolbar-actions">
-                <input
-                  type="search"
-                  placeholder="Search products..."
-                  className="products-search-input"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
+                <form
+                  className="products-search"
+                  role="search"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    setSearchQuery((current) => current.trim())
+                  }}
+                >
+                  <input
+                    type="search"
+                    placeholder="Search products by name, SKU, or description..."
+                    className="products-search-input"
+                    aria-label="Search products"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      className="products-search-clear"
+                      aria-label="Clear search"
+                      onClick={() => setSearchQuery('')}
+                    >
+                      ×
+                    </button>
+                  )}
+                </form>
 
                 <select
                   className="sort-select"
@@ -348,6 +369,38 @@ export default function ShopPage() {
                   <option value="rating">Rating: Highest First</option>
                   <option value="newest">Newest Arrivals</option>
                 </select>
+
+                <div className="view-toggle" role="group" aria-label="Product view">
+                  <button
+                    type="button"
+                    className={`view-toggle-btn ${viewMode === 'grid' ? 'active' : ''}`}
+                    onClick={() => setViewMode('grid')}
+                    aria-pressed={viewMode === 'grid'}
+                    aria-label="Grid view"
+                    title="Grid view"
+                  >
+                    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
+                      <rect x="2" y="2" width="7" height="7" rx="1.5" fill="currentColor" />
+                      <rect x="11" y="2" width="7" height="7" rx="1.5" fill="currentColor" />
+                      <rect x="2" y="11" width="7" height="7" rx="1.5" fill="currentColor" />
+                      <rect x="11" y="11" width="7" height="7" rx="1.5" fill="currentColor" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    className={`view-toggle-btn ${viewMode === 'list' ? 'active' : ''}`}
+                    onClick={() => setViewMode('list')}
+                    aria-pressed={viewMode === 'list'}
+                    aria-label="List view"
+                    title="List view"
+                  >
+                    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
+                      <rect x="2" y="3" width="16" height="3" rx="1.5" fill="currentColor" />
+                      <rect x="2" y="8.5" width="16" height="3" rx="1.5" fill="currentColor" />
+                      <rect x="2" y="14" width="16" height="3" rx="1.5" fill="currentColor" />
+                    </svg>
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -381,9 +434,13 @@ export default function ShopPage() {
               </div>
             ) : (
               <>
-                <div className="products-grid">
+                <div
+                  className={viewMode === 'list' ? 'products-grid products-list' : 'products-grid'}
+                  data-testid="product-results"
+                  data-view={viewMode}
+                >
                   {paginatedProducts.map((product) => {
-                  const imageUrl = images[product.id] || `https://picsum.photos/seed/${product.slug}/600/600`
+                  const imageUrl = images[product.id] || PRODUCT_PLACEHOLDER_IMAGE
                   const categoryName = categoryMap.get(product.categoryId) || 'Product'
                   const cartQuantity = cartQuantityByProductId.get(product.id) ?? 0
                   const cartHasAllStock = cartQuantity >= product.stockQuantity && product.stockQuantity > 0
@@ -397,7 +454,7 @@ export default function ShopPage() {
                           className="product-image"
                           loading="lazy"
                           onError={(e) => {
-                            ;(e.target as HTMLImageElement).src = `https://picsum.photos/seed/${product.slug}/600/600`
+                            ;(e.target as HTMLImageElement).src = PRODUCT_PLACEHOLDER_IMAGE
                           }}
                         />
                         <span

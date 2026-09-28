@@ -42,19 +42,19 @@ public class AttributeController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("@adminAccessChecker.isAdminWithTwoFactor(authentication)")
     public AttributeResponse create(@RequestBody AttributeRequest request) {
         return attributeService.create(request);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("@adminAccessChecker.isAdminWithTwoFactor(authentication)")
     public AttributeResponse update(@PathVariable UUID id, @RequestBody AttributeRequest request) {
         return attributeService.update(id, request);
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("@adminAccessChecker.isAdminWithTwoFactor(authentication)")
     public void delete(@PathVariable UUID id) {
         attributeService.delete(id);
     }

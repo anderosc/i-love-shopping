@@ -142,6 +142,22 @@
   gap: 12px;
 }
 
+.orders-item-details {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.orders-review-link {
+  color: #0f4c5c;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.orders-review-link:hover {
+  text-decoration: underline;
+}
+
 .order-number,
 .order-date,
 .payment-reference {
@@ -253,6 +269,8 @@
 }
 
 .status-payment_successful,
+.status-shipped,
+.status-delivered,
 .status-refunded {
   color: #166534;
   background: #dcfce7;

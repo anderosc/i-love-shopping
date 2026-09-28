@@ -3,7 +3,6 @@ package com.backend.service;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -46,7 +45,6 @@ public class ProductService {
     public List<ProductResponse> search(
             String query,
             Long categoryId,
-            String brand,
             BigDecimal minPrice,
             BigDecimal maxPrice,
             Boolean inStock,
@@ -61,17 +59,19 @@ public class ProductService {
             // Only active products
             predicates.add(cb.isTrue(root.get("active")));
 
-            // Keyword search across name and description
+            // Keyword search across name, SKU, and description
             if (normalizedQuery != null) {
                 String searchPattern = "%" + normalizedQuery + "%";
                 Predicate nameLike = cb.like(cb.lower(root.get("name")), searchPattern);
+                Predicate skuLike = cb.like(cb.lower(root.get("sku")), searchPattern);
                 Predicate descLike = cb.like(cb.lower(root.get("description")), searchPattern);
-                predicates.add(cb.or(nameLike, descLike));
+                predicates.add(cb.or(nameLike, skuLike, descLike));
 
                 if (relevanceSort) {
                     Expression<Integer> nameScore = cb.<Integer>selectCase()
                             .when(cb.equal(cb.lower(root.get("name")), normalizedQuery), 3)
                             .when(nameLike, 2)
+                            .when(skuLike, 2)
                             .otherwise(0);
                     Expression<Integer> descriptionScore = cb.<Integer>selectCase()
                             .when(descLike, 1)
@@ -84,11 +84,6 @@ public class ProductService {
             if (categoryId != null) {
                 List<Long> categoryIds = getCategoryAndChildIds(categoryId);
                 predicates.add(root.get("category").get("id").in(categoryIds));
-            }
-
-            // Brand filter
-            if (brand != null && !brand.isBlank()) {
-                predicates.add(cb.equal(cb.lower(root.get("brand")), brand.trim().toLowerCase()));
             }
 
             // Min price filter
@@ -169,7 +164,6 @@ public class ProductService {
         private void applyRequest(Product product, ProductRequest request) {
         product.setCategory(categoryRepository.findById(request.categoryId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Category not found.")));
-        product.setBrandId(request.brandId());
         product.setBrand(request.brand());
         product.setName(request.name());
         product.setSlug(request.slug());

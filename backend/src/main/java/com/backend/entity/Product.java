@@ -2,7 +2,6 @@ package com.backend.entity;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -30,7 +29,6 @@ import lombok.Setter;
         },
         indexes = {
                 @Index(name = "idx_products_category_id", columnList = "category_id"),
-                @Index(name = "idx_products_brand_id", columnList = "brand_id"),
                 @Index(name = "idx_products_category_active", columnList = "category_id,is_active"),
                 @Index(name = "idx_products_price", columnList = "price")
         })
@@ -45,9 +43,6 @@ public class Product {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "category_id", nullable = false)
     private Category category;
-
-    @Column(name = "brand_id")
-    private UUID brandId;
 
     @Column(nullable = false, length = 255)
     private String name;

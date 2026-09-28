@@ -9,7 +9,6 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.util.Optional;
-import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -79,7 +78,7 @@ class ProductServiceTest {
     }
 
     private ProductRequest request(Long categoryId, BigDecimal price, Integer stockQuantity, Boolean active) {
-        return new ProductRequest(categoryId, UUID.randomUUID(), "Example", "Product", "product",
+        return new ProductRequest(categoryId, "Example", "Product", "product",
                 "SKU-1", "Description", price, null, stockQuantity, null, null, null, null, null, null,
                 null, null, active);
     }

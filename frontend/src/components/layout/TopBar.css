@@ -1,34 +1,3 @@
-.topbar-search {
-  position: relative;
-  width: min(360px, 100%);
-}
-
-.topbar-search-field {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid #dbe3ea;
-  border-radius: 999px;
-  background: #ffffff;
-  box-sizing: border-box;
-}
-
-.topbar-search-icon {
-  color: #64748b;
-  font-size: 1rem;
-}
-
-.topbar-search-field input {
-  width: 100%;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: #111827;
-  font: inherit;
-}
-
 .profile-button {
   display: inline-flex;
   align-items: center;
@@ -97,7 +66,6 @@
   object-fit: contain;
 }
 
-.topbar-search-dropdown,
 .cart-preview-dropdown,
 .profile-menu {
   position: absolute;
@@ -113,52 +81,6 @@
   border: 1px solid #e5e7eb;
   border-radius: 10px;
   box-shadow: 0 12px 24px rgba(15, 23, 42, 0.12);
-}
-
-.topbar-search-dropdown {
-  left: 0;
-  right: auto;
-  min-width: min(420px, calc(100vw - 32px));
-  padding: 10px;
-}
-
-.topbar-search-result,
-.topbar-search-all-link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  color: #334155;
-  text-decoration: none;
-}
-
-.topbar-search-result:hover,
-.topbar-search-all-link:hover {
-  background: #f8fafc;
-}
-
-.topbar-search-result div {
-  display: grid;
-  gap: 4px;
-}
-
-.topbar-search-result strong,
-.topbar-search-all-link {
-  color: #111827;
-  font-weight: 700;
-}
-
-.topbar-search-result span,
-.topbar-search-result small,
-.topbar-search-state {
-  color: #64748b;
-}
-
-.topbar-search-state {
-  margin: 0;
-  padding: 10px 12px;
 }
 
 .cart-preview-dropdown {
@@ -280,16 +202,11 @@
 }
 
 @media (max-width: 700px) {
-  .topbar-search {
-    width: 100%;
-  }
-
   .profile-menu {
     left: 0;
     right: auto;
   }
 
-  .topbar-search-dropdown,
   .cart-preview-dropdown {
     left: 0;
     right: auto;
@@ -306,10 +223,6 @@
 }
 
 @media (max-width: 420px) {
-  .topbar-search-field {
-    padding: 0 12px;
-  }
-
   .cart-link {
     width: 100%;
     justify-content: center;

@@ -2,20 +2,16 @@ package com.backend.config;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.backend.entity.Category;
-import com.backend.entity.Brand;
 import com.backend.entity.Product;
 import com.backend.entity.ProductImage;
 import com.backend.entity.DeliveryOption;
-import com.backend.repository.BrandRepository;
 import com.backend.repository.CategoryRepository;
 import com.backend.repository.DeliveryOptionRepository;
 import com.backend.repository.ProductImageRepository;
@@ -24,19 +20,16 @@ import com.backend.repository.ProductRepository;
 @Component
 public class CatalogDataInitializer implements CommandLineRunner {
     private final CategoryRepository categoryRepository;
-    private final BrandRepository brandRepository;
     private final ProductRepository productRepository;
     private final ProductImageRepository productImageRepository;
     private final DeliveryOptionRepository deliveryOptionRepository;
 
     public CatalogDataInitializer(
             CategoryRepository categoryRepository,
-            BrandRepository brandRepository,
             ProductRepository productRepository,
             ProductImageRepository productImageRepository,
             DeliveryOptionRepository deliveryOptionRepository) {
         this.categoryRepository = categoryRepository;
-        this.brandRepository = brandRepository;
         this.productRepository = productRepository;
         this.productImageRepository = productImageRepository;
         this.deliveryOptionRepository = deliveryOptionRepository;
@@ -48,15 +41,13 @@ public class CatalogDataInitializer implements CommandLineRunner {
     @Transactional
     public void run(String... args) {
         ensureDeliveryOptions();
-        Map<String, Brand> brands = ensureBrands();
 
         if (categoryRepository.count() > 0 && productRepository.count() > 0) {
-            synchronizeExistingProducts(brands);
             return;
         }
 
         if (categoryRepository.count() > 0 && productRepository.count() == 0) {
-            seedProductsForExistingCategories(brands);
+            seedProductsForExistingCategories();
             return;
         }
 
@@ -93,8 +84,6 @@ public class CatalogDataInitializer implements CommandLineRunner {
                     product.setName(subName + " Product " + productNumber);
                     product.setSlug(subSlug + "-product-" + productNumber);
                     product.setSku(subSlug.toUpperCase().replace('-', '_') + "-" + productNumber);
-                    String brandName = brandNameFor(def.parentName(), productNumber);
-                    product.setBrand(brands.get(brandName).getName());
                     product.setDescription("Sample high quality " + subName.toLowerCase() + " item.");
                     product.setPrice(BigDecimal.valueOf(1999L + productNumber * 1250L, 2));
                     product.setRating(BigDecimal.valueOf(3.5 + (productNumber * 0.4)));
@@ -129,7 +118,7 @@ public class CatalogDataInitializer implements CommandLineRunner {
         }
     }
 
-    private void seedProductsForExistingCategories(Map<String, Brand> brands) {
+    private void seedProductsForExistingCategories() {
         List<Category> categories = categoryRepository.findAll();
         for (Category category : categories) {
             if (!categoryRepository.findByParentId(category.getId()).isEmpty()) {
@@ -142,14 +131,6 @@ public class CatalogDataInitializer implements CommandLineRunner {
                 product.setName(category.getName() + " Product " + productNumber);
                 product.setSlug(slugify(category.getName()) + "-product-" + productNumber);
                 product.setSku(category.getName().toUpperCase().replace(' ', '_') + "-" + productNumber);
-                String brandName = brandNameFor(category.getName(), productNumber);
-
-                Brand brand = brands.get(brandName);
-                if (brand != null) {
-                    product.setBrand(brand.getName());
-                } else {
-                    product.setBrand("Generic");
-                }
 
                 product.setDescription("Sample high quality " + category.getName().toLowerCase() + " item.");
                 product.setPrice(BigDecimal.valueOf(1999L + productNumber * 1250L, 2));
@@ -182,14 +163,6 @@ public class CatalogDataInitializer implements CommandLineRunner {
                 productImageRepository.save(image);
             }
         }
-    }
-
-    private Map<String, Brand> ensureBrands() {
-        Map<String, Brand> brands = new HashMap<>();
-        for (String brandName : List.of("Apple", "Samsung", "Generic")) {
-            brands.put(brandName, ensureBrand(brandName));
-        }
-        return brands;
     }
 
     private void ensureDeliveryOptions() {
@@ -242,47 +215,6 @@ public class CatalogDataInitializer implements CommandLineRunner {
         option.setEstimatedDaysMax(estimatedDaysMax);
         option.setActive(true);
         return option;
-    }
-
-    private void synchronizeExistingProducts(Map<String, Brand> brands) {
-        for (Product product : productRepository.findAll()) {
-            String brandName = product.getBrand();
-            if (brandName == null || brandName.isBlank()) {
-                brandName = "Generic";
-                product.setBrand(brands.get(brandName).getName());
-                productRepository.save(product);
-            } else {
-                ensureBrand(brandName);
-            }
-        }
-    }
-
-    private Brand ensureBrand(String brandName) {
-        return brandRepository.findByName(brandName).orElseGet(() -> {
-            Brand newBrand = new Brand();
-            newBrand.setName(brandName);
-            newBrand.setSlug(slugify(brandName));
-            newBrand.setDescription("Products by " + brandName + ".");
-            return brandRepository.save(newBrand);
-        });
-    }
-
-    private String brandNameFor(String categoryName, int productNumber) {
-        if (categoryName == null) {
-            return "Generic";
-        }
-
-        String normalized = categoryName.trim();
-        boolean isElectronicsCategory = normalized.equalsIgnoreCase("Electronics")
-                || normalized.equalsIgnoreCase("Smartphones")
-                || normalized.equalsIgnoreCase("Laptops")
-                || normalized.equalsIgnoreCase("Audio and Headphones");
-
-        if (!isElectronicsCategory) {
-            return "Generic";
-        }
-
-        return productNumber == 2 ? "Samsung" : "Apple";
     }
 
     private BigDecimal toInches(BigDecimal cmValue) {

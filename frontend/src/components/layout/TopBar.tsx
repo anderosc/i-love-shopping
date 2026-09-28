@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import downIcon from '../../assets/down.png'
-import { getProducts } from '../../api/catalogApi'
-import { mediaUrl } from '../../config/apiconfig'
+import { mediaUrl, PRODUCT_PLACEHOLDER_IMAGE } from '../../config/apiconfig'
 import { useAuth } from '../../context/useAuth'
 import { useCart } from '../../context/useCart'
 import Button from '../button/Button'
@@ -15,71 +14,13 @@ function TopBar() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
   const [cartPreviewOpen, setCartPreviewOpen] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [searchLoading, setSearchLoading] = useState(false)
-  const [searchOpen, setSearchOpen] = useState(false)
-  const [searchSuggestions, setSearchSuggestions] = useState<Array<{
-    id: number
-    name: string
-    slug: string
-    price: number
-    rating?: number | null
-  }>>([])
-  const searchContainerRef = useRef<HTMLDivElement | null>(null)
   const cartContainerRef = useRef<HTMLDivElement | null>(null)
   const profileContainerRef = useRef<HTMLDivElement | null>(null)
-
-  useEffect(() => {
-    if (searchQuery.trim().length < 2) {
-      setSearchSuggestions([])
-      setSearchLoading(false)
-      return
-    }
-
-    let cancelled = false
-    setSearchLoading(true)
-    const timer = window.setTimeout(() => {
-      void getProducts({ query: searchQuery.trim(), sortBy: 'rating', sortDirection: 'desc' })
-        .then((products) => {
-          if (cancelled) {
-            return
-          }
-          setSearchSuggestions(
-            products.slice(0, 5).map((product) => ({
-              id: product.id,
-              name: product.name,
-              slug: product.slug,
-              price: Number(product.price),
-              rating: product.rating,
-            })),
-          )
-          setSearchOpen(true)
-        })
-        .catch(() => {
-          if (!cancelled) {
-            setSearchSuggestions([])
-          }
-        })
-        .finally(() => {
-          if (!cancelled) {
-            setSearchLoading(false)
-          }
-        })
-    }, 180)
-
-    return () => {
-      cancelled = true
-      window.clearTimeout(timer)
-    }
-  }, [searchQuery])
 
   useEffect(() => {
     const handlePointerDown = (event: MouseEvent) => {
       const target = event.target as Node
 
-      if (searchContainerRef.current && !searchContainerRef.current.contains(target)) {
-        setSearchOpen(false)
-      }
       if (cartContainerRef.current && !cartContainerRef.current.contains(target)) {
         setCartPreviewOpen(false)
       }
@@ -98,7 +39,6 @@ function TopBar() {
     setMenuOpen(false)
     setProfileMenuOpen(false)
     setCartPreviewOpen(false)
-    setSearchOpen(false)
   }
 
   return (
@@ -137,65 +77,6 @@ function TopBar() {
           </nav>
 
           <div className="account-actions">
-            <div className="topbar-search" ref={searchContainerRef}>
-              <label className="topbar-search-field" htmlFor="topbar-search-input">
-                <span className="topbar-search-icon" aria-hidden="true">⌕</span>
-                <input
-                  id="topbar-search-input"
-                  type="search"
-                  value={searchQuery}
-                  onChange={(event) => setSearchQuery(event.target.value)}
-                  onFocus={() => {
-                    if (searchSuggestions.length > 0 || searchQuery.trim().length >= 2) {
-                      setSearchOpen(true)
-                    }
-                  }}
-                  placeholder="Quick search products"
-                  aria-label="Quick search products"
-                />
-              </label>
-
-              {searchOpen && (searchQuery.trim().length >= 2 || searchLoading) && (
-                <div className="topbar-search-dropdown" role="listbox" aria-label="Search suggestions">
-                  {searchLoading ? (
-                    <p className="topbar-search-state">Searching...</p>
-                  ) : searchSuggestions.length === 0 ? (
-                    <p className="topbar-search-state">No matching products found.</p>
-                  ) : (
-                    <>
-                      {searchSuggestions.map((product) => (
-                        <Link
-                          key={product.id}
-                          to={`/products/${product.slug}`}
-                          className="topbar-search-result"
-                          onClick={() => {
-                            setSearchQuery('')
-                            closeMenu()
-                          }}
-                        >
-                          <div>
-                            <strong>{product.name}</strong>
-                            <span>${product.price.toFixed(2)}</span>
-                          </div>
-                          <small>⭐ {Number(product.rating ?? 0).toFixed(1)}</small>
-                        </Link>
-                      ))}
-                      <Link
-                        to="/shop"
-                        className="topbar-search-all-link"
-                        onClick={() => {
-                          setSearchQuery('')
-                          closeMenu()
-                        }}
-                      >
-                        Open full catalog
-                      </Link>
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
-
             <div className="cart-preview-container" ref={cartContainerRef}>
               <button
                 type="button"
@@ -230,7 +111,7 @@ function TopBar() {
                           onClick={closeMenu}
                         >
                           <img
-                            src={mediaUrl(item.productImageUrl) || `https://picsum.photos/seed/${item.productSlug}/160/160`}
+                            src={mediaUrl(item.productImageUrl) || PRODUCT_PLACEHOLDER_IMAGE}
                             alt={item.productName}
                           />
                           <div>

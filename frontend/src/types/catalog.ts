@@ -9,20 +9,9 @@ export interface Category {
   updatedAt?: string
 }
 
-export interface Brand {
-  id: number
-  name: string
-  slug: string
-  description: string
-  logoUrl: string | null
-  createdAt?: string
-  updatedAt?: string
-}
-
 export interface Product {
   id: number
   categoryId: number
-  brandId: string | null
   brand?: string | null
   name: string
   slug: string
@@ -65,6 +54,7 @@ export interface Review {
   rating: number
   body: string
   helpfulVotes: number
+  helpfulByCurrentUser: boolean
   createdAt: string
   updatedAt: string
 }

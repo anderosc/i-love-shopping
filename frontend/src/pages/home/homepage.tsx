@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getCategories, getProductImages, getProducts } from '../../api/catalogApi'
-import { mediaUrl } from '../../config/apiconfig'
+import { mediaUrl, PRODUCT_PLACEHOLDER_IMAGE } from '../../config/apiconfig'
 import { useAuth } from '../../context/useAuth'
 import type { Category, Product, ProductImage } from '../../types/catalog'
 import './homepage.css'
@@ -68,7 +68,7 @@ function HomePage() {
 
   const heroProduct = featuredProducts[0] ?? null
 
-  const productImage = (product: Product) => images[product.id] || `https://picsum.photos/seed/${product.slug}/700/700`
+  const productImage = (product: Product) => images[product.id] || PRODUCT_PLACEHOLDER_IMAGE
 
   return (
     <main className="home-page">

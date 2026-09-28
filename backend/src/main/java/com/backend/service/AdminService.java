@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Service;
@@ -13,6 +15,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.backend.dto.AdminOrderStatusUpdateRequest;
 import com.backend.dto.AdminOrderSummaryResponse;
+import com.backend.dto.AdminRefundRequest;
+import com.backend.dto.AdminRefundResponse;
 import com.backend.dto.AdminReviewResponse;
 import com.backend.dto.AdminRoleAssignmentRequest;
 import com.backend.dto.AdminUserResponse;
@@ -24,11 +28,15 @@ import com.backend.entity.DeliveryOption;
 import com.backend.entity.Order;
 import com.backend.entity.OrderStatus;
 import com.backend.entity.OrderStatusHistory;
+import com.backend.entity.Payment;
+import com.backend.entity.Refund;
 import com.backend.entity.User;
 import com.backend.entity.UserRole;
 import com.backend.repository.DeliveryOptionRepository;
 import com.backend.repository.OrderRepository;
 import com.backend.repository.OrderStatusHistoryRepository;
+import com.backend.repository.PaymentRepository;
+import com.backend.repository.RefundRepository;
 import com.backend.repository.RoleRepository;
 import com.backend.repository.UserRepository;
 import com.backend.service.ReviewService;
@@ -43,6 +51,9 @@ public class AdminService {
     private final RoleRepository roleRepository;
     private final ProductService productService;
     private final ReviewService reviewService;
+    private final PaymentRepository paymentRepository;
+    private final RefundRepository refundRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     public AdminService(
             DeliveryOptionRepository deliveryOptionRepository,
@@ -51,7 +62,10 @@ public class AdminService {
             UserRepository userRepository,
             RoleRepository roleRepository,
             ProductService productService,
-            ReviewService reviewService) {
+            ReviewService reviewService,
+            PaymentRepository paymentRepository,
+            RefundRepository refundRepository,
+            ApplicationEventPublisher eventPublisher) {
         this.deliveryOptionRepository = deliveryOptionRepository;
         this.orderRepository = orderRepository;
         this.orderStatusHistoryRepository = orderStatusHistoryRepository;
@@ -59,6 +73,9 @@ public class AdminService {
         this.roleRepository = roleRepository;
         this.productService = productService;
         this.reviewService = reviewService;
+        this.paymentRepository = paymentRepository;
+        this.refundRepository = refundRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -95,7 +112,7 @@ public class AdminService {
     public List<AdminOrderSummaryResponse> findOrders() {
         return orderRepository.findAll().stream()
                 .sorted(java.util.Comparator.comparing(Order::getCreatedAt).reversed().thenComparing(Order::getId).reversed())
-                .map(AdminOrderSummaryResponse::from)
+                .map(this::toAdminOrderSummaryResponse)
                 .toList();
     }
 
@@ -147,7 +164,63 @@ public class AdminService {
 
         orderStatusHistoryRepository.save(history);
         orderRepository.save(order);
-        return AdminOrderSummaryResponse.from(order);
+        return toAdminOrderSummaryResponse(order);
+    }
+
+    private AdminOrderSummaryResponse toAdminOrderSummaryResponse(Order order) {
+        return AdminOrderSummaryResponse.from(
+                order,
+                orderStatusHistoryRepository.findByOrderIdOrderByCreatedAtAsc(order.getId()));
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdminRefundResponse> findRefunds() {
+        return refundRepository.findAll(Sort.by(Sort.Direction.DESC, "createdAt")).stream()
+                .map(AdminRefundResponse::from)
+                .toList();
+    }
+
+    @Transactional
+    public AdminRefundResponse createRefund(Long orderId, AdminRefundRequest request, Authentication authentication) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found."));
+        if (order.getStatus() != OrderStatus.PAYMENT_SUCCESSFUL) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only orders with a successful payment can be refunded.");
+        }
+        if (refundRepository.existsByOrderId(orderId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A refund has already been requested for this order.");
+        }
+
+        Payment payment = paymentRepository.findTopByOrderIdOrderByCreatedAtDesc(orderId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "The payment record could not be found for this order."));
+
+        java.math.BigDecimal amount = request == null || request.amount() == null ? order.getTotal() : request.amount();
+        if (amount.signum() <= 0 || amount.compareTo(order.getTotal()) > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Refund amount must be between 0 and the order total.");
+        }
+
+        String reason = request == null || request.reason() == null || request.reason().isBlank() ? null : request.reason().trim();
+
+        Refund refund = new Refund();
+        refund.setOrder(order);
+        refund.setPayment(payment);
+        refund.setAmount(amount);
+        refund.setReason(reason);
+        refund.setCreatedBy(findAuthenticatedUser(authentication));
+        refundRepository.saveAndFlush(refund);
+
+        OrderStatusHistory history = new OrderStatusHistory();
+        history.setOrder(order);
+        history.setOldStatus(order.getStatus());
+        history.setNewStatus(OrderStatus.REFUND_PENDING);
+        history.setChangedBy(refund.getCreatedBy());
+        history.setNote(reason == null ? "Refund requested by admin." : "Refund requested by admin: " + reason);
+        order.setStatus(OrderStatus.REFUND_PENDING);
+        orderStatusHistoryRepository.save(history);
+        orderRepository.saveAndFlush(order);
+
+        eventPublisher.publishEvent(new RefundRequested(order.getId(), refund.getId()));
+        return AdminRefundResponse.from(refund);
     }
 
     @Transactional(readOnly = true)
@@ -191,6 +264,11 @@ public class AdminService {
     @Transactional(readOnly = true)
     public List<AdminReviewResponse> findReviews() {
         return reviewService.findAllForAdmin();
+    }
+
+    @Transactional
+    public void approveReview(Long reviewId) {
+        reviewService.approveForAdmin(reviewId);
     }
 
     @Transactional

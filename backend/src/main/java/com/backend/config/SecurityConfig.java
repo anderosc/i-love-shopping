@@ -108,7 +108,6 @@ public class SecurityConfig {
                                 "/api/products/**",
                                 "/api/product-images/**",
                                 "/api/attributes/**",
-                                "/api/brands/**",
                                 "/api/delivery-options/**"
                         ).permitAll()
                         .requestMatchers("/api/admin/**").access((authentication, context) -> {

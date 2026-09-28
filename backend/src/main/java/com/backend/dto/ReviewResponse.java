@@ -12,10 +12,15 @@ public record ReviewResponse(
         Integer rating,
         String body,
         Integer helpfulVotes,
+        boolean helpfulByCurrentUser,
         LocalDateTime createdAt,
         LocalDateTime updatedAt) {
 
     public static ReviewResponse from(Review review) {
+        return from(review, false);
+    }
+
+    public static ReviewResponse from(Review review, boolean helpfulByCurrentUser) {
         return new ReviewResponse(
                 review.getId(),
                 review.getProduct().getId(),
@@ -24,24 +29,16 @@ public record ReviewResponse(
                 review.getRating(),
                 review.getBody(),
                 review.getHelpfulVotes(),
+                helpfulByCurrentUser,
                 review.getCreatedAt(),
                 review.getUpdatedAt());
     }
 
     private static String reviewerName(Review review) {
-        String firstName = review.getUser().getFirstName();
-        String lastName = review.getUser().getLastName();
-        if ((firstName != null && !firstName.isBlank()) || (lastName != null && !lastName.isBlank())) {
-            return (firstName == null ? "" : firstName.trim()) +
-                    ((firstName != null && !firstName.isBlank() && lastName != null && !lastName.isBlank()) ? " " : "") +
-                    (lastName == null ? "" : lastName.trim());
+        String customName = review.getReviewerName();
+        if (customName != null && !customName.isBlank()) {
+            return customName.trim();
         }
-
-        String email = review.getUser().getEmail();
-        if (email != null && email.contains("@")) {
-            return email.substring(0, email.indexOf('@'));
-        }
-
-        return "Verified buyer";
+        return "Anonymous";
     }
 }

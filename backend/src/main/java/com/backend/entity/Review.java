@@ -1,7 +1,10 @@
 package com.backend.entity;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -11,6 +14,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -48,11 +52,20 @@ public class Review {
     @Column(nullable = false)
     private Integer rating;
 
+    @Column(name = "reviewer_name", length = 120)
+    private String reviewerName;
+
+    @Column(nullable = false)
+    private boolean approved = false;
+
     @Column(columnDefinition = "text", nullable = false)
     private String body;
 
     @Column(name = "helpful_votes", nullable = false)
     private Integer helpfulVotes = 0;
+
+    @OneToMany(mappedBy = "review", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ReviewHelpfulVote> helpfulVoteRecords = new ArrayList<>();
 
     @Column(name = "created_at", nullable = false, columnDefinition = "timestamp default now()")
     private LocalDateTime createdAt;

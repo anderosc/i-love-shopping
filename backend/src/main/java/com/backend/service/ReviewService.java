@@ -3,6 +3,7 @@ package com.backend.service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -19,31 +20,38 @@ import com.backend.dto.ReviewResponse;
 import com.backend.entity.OrderStatus;
 import com.backend.entity.Product;
 import com.backend.entity.Review;
+import com.backend.entity.ReviewHelpfulVote;
 import com.backend.entity.User;
 import com.backend.repository.OrderItemRepository;
 import com.backend.repository.ProductRepository;
 import com.backend.repository.ReviewRepository;
+import com.backend.repository.ReviewHelpfulVoteRepository;
 import com.backend.repository.UserRepository;
 
 @Service
 public class ReviewService {
     private static final List<OrderStatus> PURCHASED_STATUSES = List.of(
             OrderStatus.PAYMENT_SUCCESSFUL,
+            OrderStatus.SHIPPED,
+            OrderStatus.DELIVERED,
             OrderStatus.REFUND_PENDING,
             OrderStatus.REFUNDED);
 
     private final ProductRepository productRepository;
     private final ReviewRepository reviewRepository;
+    private final ReviewHelpfulVoteRepository reviewHelpfulVoteRepository;
     private final OrderItemRepository orderItemRepository;
     private final UserRepository userRepository;
 
     public ReviewService(
             ProductRepository productRepository,
             ReviewRepository reviewRepository,
+            ReviewHelpfulVoteRepository reviewHelpfulVoteRepository,
             OrderItemRepository orderItemRepository,
             UserRepository userRepository) {
         this.productRepository = productRepository;
         this.reviewRepository = reviewRepository;
+        this.reviewHelpfulVoteRepository = reviewHelpfulVoteRepository;
         this.orderItemRepository = orderItemRepository;
         this.userRepository = userRepository;
     }
@@ -56,15 +64,19 @@ public class ReviewService {
                 && orderItemRepository.hasPurchasedProduct(user.getId(), productId, PURCHASED_STATUSES)
                 && reviewRepository.findByProductIdAndUserId(productId, user.getId()).isEmpty();
 
-        List<ReviewResponse> reviews = reviewRepository.findByProductIdOrderByHelpfulVotesDescCreatedAtDesc(productId)
-                .stream()
-                .map(ReviewResponse::from)
+        List<Review> approvedReviews = reviewRepository.findByProductIdAndApprovedTrueOrderByHelpfulVotesDescCreatedAtDesc(productId);
+        Set<Long> helpfulReviewIds = user == null || approvedReviews.isEmpty()
+            ? Set.of()
+            : reviewHelpfulVoteRepository.findReviewIdsByUserIdAndReviewIdIn(
+                user.getId(), approvedReviews.stream().map(Review::getId).toList());
+        List<ReviewResponse> reviews = approvedReviews.stream()
+            .map(review -> ReviewResponse.from(review, helpfulReviewIds.contains(review.getId())))
                 .toList();
 
         return new ProductReviewsResponse(
                 product.getId(),
                 product.getRating(),
-                reviewRepository.countByProductId(productId),
+                reviewRepository.countByProductIdAndApprovedTrue(productId),
                 canReview,
                 reviews);
     }
@@ -87,6 +99,7 @@ public class ReviewService {
         review.setUser(user);
         review.setRating(request.rating());
         review.setBody(request.body().trim());
+        review.setReviewerName(normalizeReviewerName(request.reviewerName()));
         reviewRepository.save(review);
 
         recalculateProductRating(product);
@@ -94,19 +107,38 @@ public class ReviewService {
     }
 
     @Transactional
-    public ReviewResponse markHelpful(Long productId, Long reviewId) {
+    public ReviewResponse markHelpful(Long productId, Long reviewId, Authentication authentication) {
+        User user = resolveRequiredUser(authentication);
         Review review = reviewRepository.findByIdAndProductId(reviewId, productId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Review not found."));
+
+        if (reviewHelpfulVoteRepository.existsByReviewIdAndUserId(reviewId, user.getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "You have already marked this review as helpful.");
+        }
+
+        ReviewHelpfulVote vote = new ReviewHelpfulVote();
+        vote.setReview(review);
+        vote.setUser(user);
+        reviewHelpfulVoteRepository.save(vote);
         review.setHelpfulVotes(review.getHelpfulVotes() + 1);
         reviewRepository.save(review);
-        return ReviewResponse.from(review);
+        return ReviewResponse.from(review, true);
     }
 
     @Transactional(readOnly = true)
     public List<AdminReviewResponse> findAllForAdmin() {
-        return reviewRepository.findAllByOrderByCreatedAtDesc().stream()
+        return reviewRepository.findByApprovedFalseOrderByCreatedAtDesc().stream()
                 .map(AdminReviewResponse::from)
                 .toList();
+    }
+
+    @Transactional
+    public void approveForAdmin(Long reviewId) {
+        Review review = reviewRepository.findById(reviewId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Review not found."));
+        review.setApproved(true);
+        reviewRepository.save(review);
+        recalculateProductRating(review.getProduct());
     }
 
     @Transactional
@@ -119,7 +151,7 @@ public class ReviewService {
     }
 
     private void recalculateProductRating(Product product) {
-        BigDecimal average = reviewRepository.averageRatingByProductId(product.getId());
+        BigDecimal average = reviewRepository.averageRatingByProductIdAndApprovedTrue(product.getId());
         product.setRating(average == null ? BigDecimal.ZERO : average.setScale(2, RoundingMode.HALF_UP));
         productRepository.save(product);
     }
@@ -142,12 +174,24 @@ public class ReviewService {
         if (request.body().trim().length() > 2000) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Review text must be 2000 characters or fewer.");
         }
+        if (request.reviewerName() != null && request.reviewerName().trim().length() > 120) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Reviewer name must be 120 characters or fewer.");
+        }
+    }
+
+    private String normalizeReviewerName(String reviewerName) {
+        if (reviewerName == null) {
+            return null;
+        }
+
+        String normalized = reviewerName.trim();
+        return normalized.isEmpty() ? null : normalized;
     }
 
     private User resolveRequiredUser(Authentication authentication) {
         User user = resolveUser(authentication);
         if (user == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Login is required to submit a review.");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Login is required.");
         }
         return user;
     }

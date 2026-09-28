@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getCategories, getProductById, getProductBySlug, getProductImages, getProductImagesByProductId, getProductReviews, getProducts, markReviewHelpful, submitProductReview } from '../../api/catalogApi'
-import { mediaUrl } from '../../config/apiconfig'
+import { mediaUrl, PRODUCT_PLACEHOLDER_IMAGE } from '../../config/apiconfig'
 import { useAuth } from '../../context/useAuth'
 import { useCart } from '../../context/useCart'
 import type { Category, Product, ProductImage, Review } from '../../types/catalog'
+import { usePageTitle } from '../../utils/pageTitle'
 import './ProductPage.css'
 
 export default function ProductPage() {
@@ -12,6 +13,7 @@ export default function ProductPage() {
   const { token, isAuthenticated, authReady } = useAuth()
   const { cart, addItem } = useCart()
   const [product, setProduct] = useState<Product | null>(null)
+  usePageTitle(product?.name)
   const [category, setCategory] = useState<Category | null>(null)
   const [images, setImages] = useState<ProductImage[]>([])
   const [reviews, setReviews] = useState<Review[]>([])
@@ -22,6 +24,7 @@ export default function ProductPage() {
   const [canReview, setCanReview] = useState(false)
   const [reviewRating, setReviewRating] = useState(5)
   const [reviewBody, setReviewBody] = useState('')
+  const [reviewerName, setReviewerName] = useState('')
   const [reviewSubmitting, setReviewSubmitting] = useState(false)
   const [reviewError, setReviewError] = useState<string | null>(null)
   const [reviewMessage, setReviewMessage] = useState<string | null>(null)
@@ -43,7 +46,7 @@ export default function ProductPage() {
   }, [averageRating, reviewCount])
 
   const productCardImage = (candidate: Product) =>
-    relatedImages[candidate.id] || `https://picsum.photos/seed/${candidate.slug}/600/600`
+    relatedImages[candidate.id] || PRODUCT_PLACEHOLDER_IMAGE
 
   useEffect(() => {
     if (!id) return
@@ -69,14 +72,13 @@ export default function ProductPage() {
 
         setProduct(prod)
 
-        const [categoriesData, imagesData, allImagesData, categoryProducts, brandProducts] = await Promise.all([
+        const [categoriesData, imagesData, allImagesData, categoryProducts] = await Promise.all([
           getCategories().catch(() => [] as Category[]),
           getProductImagesByProductId(prod.id).catch(() => [] as ProductImage[]),
           getProductImages().catch(() => [] as ProductImage[]),
           getProducts({ categoryId: prod.categoryId, sortBy: 'rating', sortDirection: 'desc' }).catch(() => [] as Product[]),
-          prod.brand ? getProducts({ brand: prod.brand, sortBy: 'rating', sortDirection: 'desc' }).catch(() => [] as Product[]) : Promise.resolve([] as Product[]),
         ])
-        const reviewsData = await getProductReviews(prod.id).catch(() => null)
+        const reviewsData = await getProductReviews(prod.id, token).catch(() => null)
 
         const matchedCategory = categoriesData.find((c) => c.id === prod.categoryId) || null
         setCategory(matchedCategory)
@@ -87,10 +89,11 @@ export default function ProductPage() {
         setCanReview(Boolean(reviewsData?.canReview))
         setReviewRating(5)
         setReviewBody('')
+        setReviewerName('')
         setReviewError(null)
         setReviewMessage(null)
 
-        const relatedCandidates = [...categoryProducts, ...brandProducts]
+        const relatedCandidates = categoryProducts
           .filter((candidate) => candidate.id !== prod.id && candidate.active)
           .filter((candidate, index, array) => array.findIndex((item) => item.id === candidate.id) === index)
           .sort((left, right) => Number(right.rating ?? 0) - Number(left.rating ?? 0) || Number(left.price) - Number(right.price))
@@ -108,7 +111,7 @@ export default function ProductPage() {
         const defaultImg =
           mediaUrl(imagesData.find((img) => img.primaryImage)?.largeUrl || imagesData.find((img) => img.primaryImage)?.imageUrl) ||
           mediaUrl(imagesData[0]?.largeUrl || imagesData[0]?.imageUrl) ||
-          `https://picsum.photos/seed/${prod.slug}/600/600`
+          PRODUCT_PLACEHOLDER_IMAGE
         setSelectedImage(defaultImg)
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load product.')
@@ -130,7 +133,7 @@ export default function ProductPage() {
       return
     }
 
-    void getProductReviews(product.id)
+    void getProductReviews(product.id, token)
       .then((data) => {
         setReviews(data.reviews)
         setAverageRating(data.averageRating)
@@ -140,7 +143,7 @@ export default function ProductPage() {
       .catch(() => {
         setCanReview(false)
       })
-  }, [authReady, isAuthenticated, product])
+  }, [authReady, isAuthenticated, product, token])
 
   const cartQuantityForProduct = product
     ? cart.items.find((item) => item.productId === product.id)?.quantity ?? 0
@@ -190,13 +193,15 @@ export default function ProductPage() {
         const createdReview = await submitProductReview(token, product.id, {
           rating: reviewRating,
           body: reviewBody,
+          reviewerName: reviewerName.trim(),
         })
         setReviews((current) => [createdReview, ...current])
         setCanReview(false)
         setReviewBody('')
+        setReviewerName('')
         setReviewRating(5)
-        setReviewMessage('Your review has been posted.')
-        const refreshed = await getProductReviews(product.id)
+        setReviewMessage('Your review has been received and is pending moderation.')
+        const refreshed = await getProductReviews(product.id, token)
         setAverageRating(refreshed.averageRating)
         setReviewCount(refreshed.reviewCount)
         setReviews(refreshed.reviews)
@@ -209,7 +214,7 @@ export default function ProductPage() {
     }
 
     const handleHelpfulVote = async (review: Review) => {
-      if (!product) return
+      if (!product || review.helpfulByCurrentUser) return
       setHelpfulVoteId(review.id)
       try {
         const updated = await markReviewHelpful(token, product.id, review.id)
@@ -262,10 +267,10 @@ export default function ProductPage() {
               <div className="product-gallery">
                 <div className="product-gallery-main">
                   <img
-                    src={selectedImage || `https://picsum.photos/seed/${product.slug}/600/600`}
+                    src={selectedImage || PRODUCT_PLACEHOLDER_IMAGE}
                     alt={product.name}
                     onError={(e) => {
-                      ;(e.target as HTMLImageElement).src = `https://picsum.photos/seed/${product.slug}/600/600`
+                      ;(e.target as HTMLImageElement).src = PRODUCT_PLACEHOLDER_IMAGE
                     }}
                   />
                 </div>
@@ -428,6 +433,16 @@ export default function ProductPage() {
                     </select>
                   </label>
                   <label>
+                    Name (optional)
+                    <input
+                      type="text"
+                      value={reviewerName}
+                      onChange={(event) => setReviewerName(event.target.value)}
+                      maxLength={120}
+                      placeholder="Anonymous"
+                    />
+                  </label>
+                  <label>
                     Review text
                     <textarea
                       value={reviewBody}
@@ -475,9 +490,11 @@ export default function ProductPage() {
                         type="button"
                         className="product-review-helpful-btn"
                         onClick={() => void handleHelpfulVote(review)}
-                        disabled={helpfulVoteId === review.id}
+                        disabled={!token || review.helpfulByCurrentUser || helpfulVoteId === review.id}
+                        aria-pressed={review.helpfulByCurrentUser}
+                        title={!token ? 'Log in to vote' : review.helpfulByCurrentUser ? 'You marked this review as helpful' : undefined}
                       >
-                        Helpful {review.helpfulVotes > 0 ? `(${review.helpfulVotes})` : ''}
+                        {review.helpfulByCurrentUser ? 'Marked helpful' : 'Helpful'} {review.helpfulVotes > 0 ? `(${review.helpfulVotes})` : ''}
                       </button>
                     </article>
                   ))
@@ -489,7 +506,7 @@ export default function ProductPage() {
               <div className="product-related-header">
                 <div>
                   <h2>Related and Recommended</h2>
-                  <p>More products selected from the same collection and brand profile.</p>
+                  <p>More products selected from the same collection.</p>
                 </div>
                 <Link to="/shop" className="product-related-link">
                   Browse all products
@@ -509,7 +526,7 @@ export default function ProductPage() {
                           src={productCardImage(candidate)}
                           alt={candidate.name}
                           onError={(event) => {
-                            ;(event.target as HTMLImageElement).src = `https://picsum.photos/seed/${candidate.slug}/600/600`
+                            ;(event.target as HTMLImageElement).src = PRODUCT_PLACEHOLDER_IMAGE
                           }}
                         />
                       </Link>

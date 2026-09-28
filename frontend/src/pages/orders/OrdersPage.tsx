@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import Button from '../../components/button/Button'
 import { cancelOrder, getOrder, listOrders } from '../../api/orderApi'
 import { useAuth } from '../../context/useAuth'
@@ -9,11 +10,15 @@ import './OrdersPage.css'
 const orderStatuses: Array<{ value: OrderStatus; label: string }> = [
   { value: 'PENDING_PAYMENT', label: 'Pending payment' },
   { value: 'PAYMENT_SUCCESSFUL', label: 'Payment successful' },
+  { value: 'SHIPPED', label: 'Shipped' },
+  { value: 'DELIVERED', label: 'Delivered' },
   { value: 'PAYMENT_FAILED', label: 'Payment failed' },
   { value: 'CANCELED', label: 'Canceled' },
   { value: 'REFUND_PENDING', label: 'Refund pending' },
   { value: 'REFUNDED', label: 'Refunded' },
 ]
+
+const reviewableOrderStatuses = new Set<OrderStatus>(['PAYMENT_SUCCESSFUL', 'SHIPPED', 'DELIVERED', 'REFUND_PENDING', 'REFUNDED'])
 
 function formatDate(value: string | null) {
   if (!value) {
@@ -329,9 +334,16 @@ export default function OrdersPage() {
                 <ul className="orders-items-list">
                   {selectedOrder.items.map((item) => (
                     <li key={item.productId}>
-                      <span>
-                        {item.productName} × {item.quantity}
-                      </span>
+                      <div className="orders-item-details">
+                        <span>
+                          {item.productName} × {item.quantity}
+                        </span>
+                        {reviewableOrderStatuses.has(selectedOrder.status) && (
+                          <Link className="orders-review-link" to={`/products/${item.productId}`}>
+                            Leave a review
+                          </Link>
+                        )}
+                      </div>
                       <strong>
                         {selectedOrder.currency} {item.lineTotal.toFixed(2)}
                       </strong>

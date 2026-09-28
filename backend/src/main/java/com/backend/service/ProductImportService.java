@@ -19,6 +19,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -87,8 +88,9 @@ public class ProductImportService {
             String[] headers = splitCsvLine(headerLine);
             Map<String, Integer> positions = new HashMap<>();
             for (int index = 0; index < headers.length; index += 1) {
-                positions.put(headers[index].trim().toLowerCase(Locale.ROOT), index);
+                positions.put(normalizeHeader(headers[index]), index);
             }
+            rejectProductId(positions);
             requireHeaders(positions, List.of("categoryid", "name", "slug", "sku", "price"));
 
             String line;
@@ -134,8 +136,10 @@ public class ProductImportService {
         productImportJobRepository.save(job);
 
         try {
-            ObjectMapper objectMapper = new ObjectMapper();
+            ObjectMapper objectMapper = new ObjectMapper()
+                    .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
             JsonNode root = objectMapper.readTree(file.getInputStream());
+            rejectProductId(root);
             List<ProductRequest> products = parseJsonProductRequests(root, objectMapper);
 
             int totalRows = products.size();
@@ -200,26 +204,58 @@ public class ProductImportService {
         }
     }
 
+    private void rejectProductId(Map<String, Integer> positions) {
+        if (positions.containsKey("id") || positions.containsKey("productid")) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Product IDs must be omitted because they are generated automatically.");
+        }
+    }
+
+    private void rejectProductId(JsonNode root) {
+        if (root.isArray()) {
+            root.forEach(this::rejectProductIdFromObject);
+        } else if (root.has("products") && root.get("products").isArray()) {
+            root.get("products").forEach(this::rejectProductIdFromObject);
+        } else {
+            rejectProductIdFromObject(root);
+        }
+    }
+
+    private void rejectProductIdFromObject(JsonNode product) {
+        product.fieldNames().forEachRemaining(fieldName -> {
+            String normalizedFieldName = normalizeHeader(fieldName);
+            if ("id".equals(normalizedFieldName) || "productid".equals(normalizedFieldName)) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Product IDs must be omitted because they are generated automatically.");
+            }
+        });
+    }
+
+    private String normalizeHeader(String header) {
+        return header.trim().toLowerCase(Locale.ROOT).replaceAll("[_\\-\\s]", "");
+    }
+
     private ProductRequest toProductRequest(String[] columns, Map<String, Integer> positions) {
         return new ProductRequest(
                 parseLong(value(columns, positions, "categoryid")),
-                null,
                 optional(value(columns, positions, "brand")),
                 required(value(columns, positions, "name"), "name"),
                 required(value(columns, positions, "slug"), "slug"),
                 required(value(columns, positions, "sku"), "sku"),
                 optional(value(columns, positions, "description")),
                 parseDecimal(required(value(columns, positions, "price"), "price")),
-                parseOptionalDecimal(value(columns, positions, "rating")),
+                parseOptionalDecimal(value(columns, positions, "rating"), "rating"),
                 parseOptionalInteger(value(columns, positions, "stockquantity")),
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
+                parseOptionalDecimal(value(columns, positions, "weightkg"), "weightKg"),
+                parseOptionalDecimal(value(columns, positions, "weightlb"), "weightLb"),
+                parseOptionalDecimal(value(columns, positions, "lengthcm"), "lengthCm"),
+                parseOptionalDecimal(value(columns, positions, "widthcm"), "widthCm"),
+                parseOptionalDecimal(value(columns, positions, "heightcm"), "heightCm"),
+                parseOptionalDecimal(value(columns, positions, "lengthin"), "lengthIn"),
+                parseOptionalDecimal(value(columns, positions, "widthin"), "widthIn"),
+                parseOptionalDecimal(value(columns, positions, "heightin"), "heightIn"),
                 parseOptionalBoolean(value(columns, positions, "active")));
     }
 
@@ -272,14 +308,14 @@ public class ProductImportService {
         }
     }
 
-    private BigDecimal parseOptionalDecimal(String value) {
+    private BigDecimal parseOptionalDecimal(String value, String fieldName) {
         if (value == null || value.trim().isEmpty()) {
             return null;
         }
         try {
             return new BigDecimal(value.trim());
         } catch (NumberFormatException exception) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "rating must be a valid decimal number.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, fieldName + " must be a valid decimal number.");
         }
     }
 

@@ -17,15 +17,17 @@ public record AdminReviewResponse(
         LocalDateTime updatedAt) {
 
     public static AdminReviewResponse from(Review review) {
-        String reviewerName = ((review.getUser().getFirstName() == null ? "" : review.getUser().getFirstName().trim())
-                + " " +
-                (review.getUser().getLastName() == null ? "" : review.getUser().getLastName().trim())).trim();
+        String reviewerName = review.getReviewerName();
+        if (reviewerName == null || reviewerName.isBlank()) {
+            reviewerName = "Anonymous";
+        }
+
         return new AdminReviewResponse(
                 review.getId(),
                 review.getProduct().getId(),
                 review.getProduct().getName(),
                 review.getUser().getEmail(),
-                reviewerName.isBlank() ? review.getUser().getEmail() : reviewerName,
+                reviewerName,
                 review.getRating(),
                 review.getBody(),
                 review.getHelpfulVotes(),

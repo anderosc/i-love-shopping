@@ -76,3 +76,6 @@ export function mediaUrl(url: string | null | undefined) {
   if (!url) return undefined
   return /^https?:\/\//i.test(url) ? url : apiUrl(url)
 }
+
+/** Local fallback shown when a product has no uploaded image yet. */
+export const PRODUCT_PLACEHOLDER_IMAGE = '/product-placeholder.svg'

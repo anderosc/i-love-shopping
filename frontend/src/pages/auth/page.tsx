@@ -86,6 +86,12 @@ function AuthPage({ initialMode }: AuthPageProps) {
         }
 
         login(data.token)
+
+        if (data.requiresAdminTwoFactor) {
+          navigate('/admin/2fa-required', { replace: true })
+          return
+        }
+
         navigate('/')
       } else {
         setEmail('')

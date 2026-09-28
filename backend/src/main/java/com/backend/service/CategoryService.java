@@ -38,6 +38,21 @@ public class CategoryService {
     }
 
     @Transactional
+    public CategoryResponse update(Long id, CategoryRequest request) {
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Category not found."));
+        if (request.parentId() != null && request.parentId().equals(id)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A category cannot be its own parent.");
+        }
+        category.setParent(request.parentId() == null ? null : getCategory(request.parentId()));
+        category.setName(request.name());
+        category.setSlug(request.slug());
+        category.setDescription(request.description());
+        category.setActive(request.active() == null || request.active());
+        return CategoryResponse.from(categoryRepository.save(category));
+    }
+
+    @Transactional
     public void delete(Long id) {
         if (!categoryRepository.existsById(id)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Category not found.");

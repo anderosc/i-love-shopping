@@ -36,7 +36,10 @@ public class ReviewController {
     }
 
     @PostMapping("/{reviewId}/helpful")
-    public ReviewResponse markHelpful(@PathVariable Long productId, @PathVariable Long reviewId) {
-        return reviewService.markHelpful(productId, reviewId);
+    public ReviewResponse markHelpful(
+            @PathVariable Long productId,
+            @PathVariable Long reviewId,
+            Authentication authentication) {
+        return reviewService.markHelpful(productId, reviewId, authentication);
     }
 }

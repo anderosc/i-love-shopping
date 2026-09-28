@@ -71,6 +71,9 @@ public class AuthController {
                 authenticationManager.authenticate(authenticationRequest);
 
         User user = userRepository.findByEmail(authentication.getName()).orElseThrow();
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+
         if (user.getUser2FA() != null && user.getUser2FA().isEnabled()) {
             String challengeToken = jwtService.generateTwoFactorChallenge(authentication);
             return new LoginResponseDto(null, true, challengeToken);
@@ -78,6 +81,10 @@ public class AuthController {
 
         String token = jwtService.generateToken(authentication);
         refreshTokenCookieService.add(response, refreshTokenService.issue(authentication).rawToken());
+
+        if (isAdmin && (user.getUser2FA() == null || !user.getUser2FA().isEnabled())) {
+            return new LoginResponseDto(token, false, null, true);
+        }
 
         return new LoginResponseDto(token, false, null);
     }

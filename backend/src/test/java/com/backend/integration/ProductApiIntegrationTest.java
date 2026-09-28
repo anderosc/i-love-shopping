@@ -40,12 +40,11 @@ class ProductApiIntegrationTest {
     }
 
     @Test
-    void appliesBrandAndPriceFiltersThroughCatalogApi() throws Exception {
-        HttpResponse<String> response = get("/api/products?brand=Apple&minPrice=30.00&maxPrice=50.00");
+    void appliesPriceFiltersThroughCatalogApi() throws Exception {
+        HttpResponse<String> response = get("/api/products?minPrice=30.00&maxPrice=50.00");
 
         assertEquals(200, response.statusCode());
         for (JsonNode product : objectMapper.readTree(response.body())) {
-            assertEquals("Apple", product.get("brand").asText());
             assertTrue(product.get("price").decimalValue().doubleValue() >= 30.0);
             assertTrue(product.get("price").decimalValue().doubleValue() <= 50.0);
         }

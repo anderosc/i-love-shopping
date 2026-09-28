@@ -13,7 +13,8 @@ A modern, secure, full-stack Business-to-Consumer (B2C) e-commerce platform buil
 6. [Installation & Setup](#installation--setup)
 7. [API Endpoints](#api-endpoints)
 8. [Testing Guide](#testing-guide)
-9. [Student Demonstration Answers](#student-demonstration-answers)
+9. [Performance Analysis](#performance-analysis)
+10. [Student Demonstration Answers](#student-demonstration-answers)
 
 ---
 
@@ -72,6 +73,8 @@ Admins can upload product data in bulk using either CSV or JSON files from the a
 - Import tracking: `GET /api/admin/product-import-jobs`
 
 #### CSV format
+Product IDs must not be included in upload files. The database generates an ID for each successfully imported product.
+
 CSV files must include a header row and the following required fields:
 - `categoryId`
 - `name`
@@ -80,23 +83,30 @@ CSV files must include a header row and the following required fields:
 - `price`
 
 Optional fields supported by the import logic include:
-- `brand`
+- `brand` (free-text brand name)
 - `description`
 - `rating`
 - `stockQuantity`
 - `active`
+- `weightKg`, `weightLb`
+- `lengthCm`, `widthCm`, `heightCm`
+- `lengthIn`, `widthIn`, `heightIn`
+
+Dimension and weight columns may be present but left empty (`""`), in which case they are stored as null. Product images are not part of the import; admins attach them afterwards in the Product Images section of the dashboard.
 
 Example:
 
 ```csv
-categoryId,name,slug,sku,price,brand,description,rating,stockQuantity,active
-1,Wireless Headphones,wireless-headphones,WH-100,129.99,AudioPro,Noise-cancelling over-ear headphones,4.8,25,true
-2,Smart Watch,smart-watch,SW-210,219.00,FitTech,Water-resistant wearable device,4.6,18,true
+categoryId,name,slug,sku,price,brand,description,rating,stockQuantity,active,weightKg,weightLb,lengthCm,widthCm,heightCm,lengthIn,widthIn,heightIn
+1,Wireless Headphones,wireless-headphones,WH-100,129.99,AudioPro,Noise-cancelling over-ear headphones,4.8,25,true,0.25,0.55,18.0,16.0,8.0,7.09,6.30,3.15
+2,Smart Watch,smart-watch,SW-210,219.00,FitTech,Water-resistant wearable device,4.6,18,true,,,,,,,,
 ```
 
 The server reads the header row, validates required columns, maps each row to a product request, and creates each product through the normal product service so the same validation and persistence rules are applied as in a normal admin create flow.
 
 #### JSON format
+As with CSV imports, omit the product ID; it is generated when the product is persisted.
+
 JSON files can be either:
 
 1. A single product object
@@ -117,7 +127,15 @@ Example:
     "description": "Noise-cancelling over-ear headphones",
     "rating": 4.8,
     "stockQuantity": 25,
-    "active": true
+    "active": true,
+    "weightKg": 0.25,
+    "weightLb": 0.55,
+    "lengthCm": 18.0,
+    "widthCm": 16.0,
+    "heightCm": 8.0,
+    "lengthIn": "",
+    "widthIn": "",
+    "heightIn": ""
   }
 ]
 ```
@@ -148,9 +166,7 @@ This bulk import flow is designed to make catalog updates fast while keeping val
 
 ## Entity Relationship Diagram (ERD)
 
-> **Note on `PRODUCTS.brand_id` / `BRANDS`:** the `brands` table and `Brand` entity exist and are managed through their own CRUD endpoints, but no foreign key or JPA relationship ties `products.brand_id` to `brands.id` (the types don't even match: UUID vs bigint). Brand is stored on `PRODUCTS` only as the free-text `brand` column. The diagram below keeps `BRANDS` disconnected to reflect this — it is not wired up.
->
-> **Note on `ATTRIBUTES` / `ATTRIBUTE_OPTIONS`:** the dynamic attribute system defines attributes and their options, but there is no join entity linking them to `PRODUCTS` yet, so they are drawn disconnected from the rest of the schema as well.
+> **Note on `ATTRIBUTES` / `ATTRIBUTE_OPTIONS`:** the dynamic attribute system defines attributes and their options, but there is no join entity linking them to `PRODUCTS` yet, so they are drawn disconnected from the rest of the schema.
 >
 > **Note on `ORDERS.shipping_method_id` / `DELIVERY_OPTIONS`:** checkout uses delivery options, and `orders.shipping_method_id` stores the selected `delivery_options.id`, but the current entity model stores it as a UUID value instead of a direct JPA relationship. The tables are shown separately to reflect the current implementation.
 
@@ -257,7 +273,6 @@ erDiagram
     PRODUCTS {
         bigint id PK
         bigint category_id FK
-        uuid brand_id "unused, no FK to BRANDS"
         varchar name
         varchar slug UK
         varchar sku UK
@@ -306,16 +321,6 @@ erDiagram
         varchar value
         varchar slug
         integer sort_order
-    }
-
-    BRANDS {
-        bigint id PK
-        varchar name UK
-        varchar slug UK
-        text description
-        text logo_url
-        timestamp created_at
-        timestamp updated_at
     }
 
     CARTS {
@@ -768,12 +773,63 @@ cd backend
 ./mvnw test
 ```
 
+Run only the security-focused tests (rate limiting, admin 2FA enforcement, TOTP/recovery codes, CSRF/auth over HTTP):
+```bash
+cd backend
+./mvnw test -Dtest='RateLimitingFilterTest,AdminAccessCheckerTest,TwoFactorServiceTest,SecurityIntegrationTest'
+```
+
 Run frontend linting & build verification:
 ```bash
 cd frontend
 npm run lint
 npm run build
 ```
+
+Run the end-to-end user-flow tests (Playwright, desktop + mobile profiles; backend is mocked in-memory so no database or Stripe account is required):
+```bash
+cd frontend
+npm run test:e2e:install   # first time only – downloads Chromium
+npm run test:e2e
+```
+
+Test layers:
+- **Unit** – services and security components with Mockito (e.g. `OrderServiceTest`, `TwoFactorServiceTest`, `RateLimitingFilterTest`, `SensitiveDataCryptoTest`)
+- **API integration** – full Spring context over HTTP / MockMvc (e.g. `SecurityIntegrationTest`, `ProductApiIntegrationTest`, `AuthControllerTest`)
+- **Security** – CSRF, JWT/refresh-token rotation, encryption at rest, token-bucket rate limiting, admin 2FA gate
+- **User flow (E2E)** – Playwright specs in [frontend/e2e](frontend/e2e): browse → search/sort/filter → product detail → cart → guest and signed-in checkout, login/2FA/registration, support form, 404, accessibility basics (one `h1`, `alt` text, 320 px layout)
+
+Full write-up: [docs/testing-report.md](docs/testing-report.md). SEO/accessibility checklist: [docs/seo-accessibility-checklist.md](docs/seo-accessibility-checklist.md).
+
+---
+
+## Performance Analysis
+
+Full report: [docs/performance-report.md](docs/performance-report.md).
+
+**Load test** – a k6 script ramps virtual users across product listing, categories, product detail, image metadata and search with realistic think time, and fails if p(95) latency exceeds 5 s or more than 1 % of requests fail. The end-of-run summary prints max concurrent users, total transactions, transaction throughput (req/s), p(95) latency and the number of rate-limited responses.
+
+```bash
+# with k6 installed
+k6 run scripts/load-test.js
+
+# or entirely in Docker (no host install)
+docker run --rm -i --network host -v "${PWD}/scripts:/scripts" grafana/k6 run /scripts/load-test.js
+
+# tune target / users / TLS
+k6 run -e BASE_URL=https://localhost:8443 -e INSECURE=true -e MAX_VUS=300 scripts/load-test.js
+```
+
+Each virtual user is given its own `X-Forwarded-For` address so the per-client token bucket (120 burst, 2 req/s refill) measures distinct shoppers rather than throttling the test host; pass `-e SIMULATE_DISTINCT_CLIENTS=false` to demonstrate the rate limiter instead.
+
+**Capacity & throughput (single backend instance, developer machine)** – roughly 60–120 concurrent browsing users before catalog p(95) latency degrades; product listing ~40–80 req/s, product detail ~60–100 req/s, admin writes lower. Record measured numbers in the results table in the report after each run.
+
+**Identified bottlenecks and mitigations**
+1. Catalog filtering on large datasets → compound indexes on category/active/price/rating, server-side pagination.
+2. Image generation and serving → variants (160/640/1440 px) are pre-generated at upload; serve via CDN/cache headers.
+3. Free-text search (`name`/`sku`/`description` `LIKE`) → PostgreSQL full-text index or a dedicated search engine beyond a few thousand products.
+4. Bulk imports → already asynchronous job-based; validate rows in batches rather than one transaction.
+5. Payment/refund processing → decoupled through RabbitMQ so Stripe latency does not block the request thread.
 
 ---
 
@@ -799,7 +855,7 @@ Authentication forms are checked in both places. The React frontend gives quick 
 
 ### Database, ERD, and ACID
 
-I chose PostgreSQL because it is reliable and works well with relational data. It supports indexes, transactions, connections from many users, backups, replication, and partitioning for larger databases. For example, this project adds indexes for product category, brand, and price because those fields are used for browsing and filtering. If the platform grows, read replicas can help with product browsing, and partitioning can help with very large tables.
+I chose PostgreSQL because it is reliable and works well with relational data. It supports indexes, transactions, connections from many users, backups, replication, and partitioning for larger databases. For example, this project adds indexes for product category and price because those fields are used for browsing and filtering. If the platform grows, read replicas can help with product browsing, and partitioning can help with very large tables.
 
 ACID means Atomicity, Consistency, Isolation, and Durability. Atomicity means that all parts of one database action succeed or none of them do. Consistency means the database rules stay valid. Isolation means users doing actions at the same time do not corrupt each other's data. Durability means saved data stays saved even after a crash. These rules matter in e-commerce because actions like stock updates, account registration, and token rotation must not leave half-finished data.
 
@@ -807,9 +863,9 @@ The ERD above shows the tables, their main attributes, primary keys, foreign key
 
 ### Product catalog, search, filters, and images
 
-Each product has an ID, name, description, price, stock quantity, category, brand, images, weight, and dimensions in both metric and imperial units. Categories can have parent and child categories, such as Electronics and Laptops, so browsing is easier.
+Each product has an ID, name, description, price, stock quantity, category, images, weight, and dimensions in both metric and imperial units. Categories can have parent and child categories, such as Electronics and Laptops, so browsing is easier.
 
-Search uses the `query` parameter and looks through product names and descriptions. PostgreSQL receives the filtering through Spring Data JPA specifications. The search also supports category, brand, minimum price, maximum price, and in-stock filters. These are the main facets shown in the shop page.
+Search uses the `query` parameter and looks through product names and descriptions. PostgreSQL receives the filtering through Spring Data JPA specifications. The search also supports category, minimum price, maximum price, and in-stock filters. These are the main facets shown in the shop page.
 
 Products can be sorted by price, rating, newest, and relevance. Relevance only makes sense when a search word exists. An exact name match is ranked first, then a partial name match, and then a description match. This makes a product with a matching name appear before one that only mentions the word in its description.
 

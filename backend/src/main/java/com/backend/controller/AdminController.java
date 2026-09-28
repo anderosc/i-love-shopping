@@ -19,6 +19,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.backend.dto.AdminOrderStatusUpdateRequest;
 import com.backend.dto.AdminOrderSummaryResponse;
+import com.backend.dto.AdminRefundRequest;
+import com.backend.dto.AdminRefundResponse;
 import com.backend.dto.AdminReviewResponse;
 import com.backend.dto.AdminRoleAssignmentRequest;
 import com.backend.dto.AdminUserResponse;
@@ -95,6 +97,19 @@ public class AdminController {
         return adminService.updateOrderStatus(id, request, authentication);
     }
 
+    @GetMapping("/refunds")
+    public List<AdminRefundResponse> findRefunds() {
+        return adminService.findRefunds();
+    }
+
+    @PostMapping("/orders/{id}/refunds")
+    public AdminRefundResponse createRefund(
+            @PathVariable Long id,
+            @RequestBody AdminRefundRequest request,
+            Authentication authentication) {
+        return adminService.createRefund(id, request, authentication);
+    }
+
     @GetMapping("/users")
     public List<AdminUserResponse> findUsers() {
         return adminService.findUsers();
@@ -113,6 +128,11 @@ public class AdminController {
     @GetMapping("/reviews")
     public List<AdminReviewResponse> findReviews() {
         return adminService.findReviews();
+    }
+
+    @PutMapping("/reviews/{id}/approve")
+    public void approveReview(@PathVariable Long id) {
+        adminService.approveReview(id);
     }
 
     @DeleteMapping("/reviews/{id}")
