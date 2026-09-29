@@ -902,58 +902,42 @@ The application is containerized with Docker Compose. Docker starts PostgreSQL, 
 
 ## Simple answers for cart, checkout, testing, and PCI DSS
 
-### 1. How I test cart functionality, checkout flows, and payment integration
+### 1. Student can explain CIA (Confidentiality, Integrity, Availability) principles.
 
-I test this in two layers:
+CIA stands for confidentiality, integrity and availability. These are the three main ideas behind security.
 
-1. **Automated backend tests** for cart rules, order total calculations, registration validation, and payment-status handling.
-2. **Manual end-to-end checks** in the browser for adding products to cart, changing quantities, guest checkout, logged-in checkout, Stripe payment confirmation, and order confirmation screens.
+1. Confidentiality means only right people can see sensitive information. For example, a user's password or personal data should not be exposed to others.
+2. Integrity means data is protected from being changed or damaged by unauthorized people. This helps make sure orders or account details are correct.
+3. Availability means the system is available when it is needed. If a website is down or solw, customers cannot use the functionality.
 
-For cart functionality, I verify that:
-- items can be added and updated
-- guest carts stay available across requests
-- quantity cannot go above available stock
-- totals update correctly
 
-For checkout, I verify that:
-- shipping details are required
-- delivery cost is included in the final order total
-- the order is created only after valid payment confirmation
-- stock is reduced only for successful orders
+### 2. Student can explain the importance of semantic HTML for accessibility.
 
-For payment integration, I verify that:
-- the frontend can load the Stripe payment form
-- the backend creates the payment request with the correct amount
-- successful payments create or complete the order
-- failed or pending payments return the correct status and message
+Semantic HTML means using tags that clearly describe the meaning of the content, not just using generic elements like <p> or <div> all the time. For example, for headings use <h1>, <h2>. For buttons a real button elements and for forms use labels and inputs. This is important for accessibility because screen readers and assistive technologies undderstand structure better when the code is clear. In our project semantic HTML helps make pages easier to understand, improves user experience and supports accessibility standards. 
 
-### 2. PCI DSS compliance and why payment data should not be stored on application servers
+### 3. Student can explain their approach to testing, integration of automated and usage of manual tests throughout the development process.
 
-PCI DSS is a security standard for systems that handle card payments. Its goal is to protect cardholder data and reduce fraud.
+My testing approach is to use both automated tests and manual checks. Automated tests are used to check important logic quickly and repeatedly, such as validations, security rules, order calculations and API begavior. Manual testing is used to check the real user experience in browser and make sure everything works well.
 
-Sensitive payment data, such as full card numbers, CVV codes, and raw card details, should **not** be stored on application servers because:
-- it creates a much bigger security risk
-- it increases legal and compliance requirements
-- a server breach could expose very sensitive financial data
+Testing is part of the development process, not just something at the end. For example I use automated tests for backend logic, such as registration, security and orders. I used manual tests for user flows and verifying that UI looks and behaves as needed.
 
-In this project, payment collection is handled by Stripe. The application should only store safe references, such as payment IDs, statuses, amounts, and provider references. Actual card data should stay with the payment provider.
+### 4. Automated tests exist for Unit, API integration, User flow and Security tests. Ask the student to explain and demonstrate the functionality of the tests.
 
-### 3. Automated tests in this project
-
-Automated tests already exist for important backend logic, including:
-
-- **Unit tests**
-  - cart functionality (`CartServiceTest`)
-  - order and checkout calculations (`OrderServiceTest`)
-  - payment status handling (`PaymentStatusConsumerTest`)
-- **Critical user flow checks**
-  - registration validation (`UserControllerTest`, `AuthServiceTest`, `SecurityIntegrationTest`)
-  - checkout and payment processing logic (`OrderServiceTest`, `PaymentStatusConsumerTest`)
-
+Run the tests with -
 Run them with:
 
 ```bash
 cd backend
 ./mvnw test
 ```
+
+### 5.Student has identified potential bottlenecks and can propose solutions.
+
+A bottleneck is a part where system can get slow or overloaded. 
+
+My bottlenecks could be:
+- Large catalog filtering can be slow, si indexes and pagination cal help more.
+- Image files can take time to load, need to limit the sixe of the image to something 400kB or less.
+- Payment system can slow down the app bc of long logic flow. This system can be separated to microservice.
+
 
