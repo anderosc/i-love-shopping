@@ -913,7 +913,7 @@ CIA stands for confidentiality, integrity and availability. These are the three 
 
 ### 2. Student can explain the importance of semantic HTML for accessibility.
 
-Semantic HTML means using tags that clearly describe the meaning of the content, not just using generic elements like <p> or <div> all the time. For example, for headings use <h1>, <h2>. For buttons a real button elements and for forms use labels and inputs. This is important for accessibility because screen readers and assistive technologies undderstand structure better when the code is clear. In our project semantic HTML helps make pages easier to understand, improves user experience and supports accessibility standards. 
+Semantic HTML means using tags that clearly describe the meaning of the content, not just using generic elements like ```<p>``` or ```<div>``` all the time. For example, for headings use ```<h1>```, ```<h2>```. For buttons a real button elements and for forms use labels and inputs. This is important for accessibility because screen readers and assistive technologies undderstand structure better when the code is clear. In our project semantic HTML helps make pages easier to understand, improves user experience and supports accessibility standards. 
 
 ### 3. Student can explain their approach to testing, integration of automated and usage of manual tests throughout the development process.
 
